@@ -1,0 +1,28 @@
+{
+  "portrait": "support_templates/portrait1.png",
+  "ce": "support_templates/ce1.png",
+  "name": "support_templates/name1.png",
+  "row": 1,
+  "name_x": [
+    630,
+    1060
+  ],
+  "name_dy": [
+    -25,
+    20
+  ],
+  "ce_mode": "A",
+  "ce_region": [
+    360,
+    680,
+    -25,
+    220
+  ],
+  "tap_x": 700,
+  "tap_dy": 80,
+  "tap_row1": [
+    700,
+    326
+  ],
+  "row_gap": 250
+}

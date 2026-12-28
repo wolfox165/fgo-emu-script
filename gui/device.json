@@ -1,0 +1,13 @@
+{
+  "device_version": 1,
+  "_note": "S2-B3 设备档案：keymap 的坐标一律 0~1 归一化，按 resolution 还原成像素；reference_resolution 是这些归一化坐标的标定基准（必须与 cv.json 的 resolution 一致）。换分辨率只改 resolution，不动 keymap（感知区域另见 B4）。",
+  "reference_resolution": [
+    1600,
+    900
+  ],
+  "resolution": [
+    1600,
+    900
+  ],
+  "dpi": 240
+}
