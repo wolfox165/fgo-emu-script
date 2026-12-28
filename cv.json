@@ -1,0 +1,424 @@
+{
+  "cv_version": 1,
+  "resolution": [
+    1600,
+    900
+  ],
+  "_note": "S2-B1 画面库：screens → variants → elements（S2-B6：元素可标 \"required\": true——模板缺失即停，不降级）。conf 的键名就是 PhaseConfig 的属性名（见 runner/cv.py 头注释）。归一化坐标 = 0~1，按 resolution 换算；像素类标量与阈值保持原口径。改这里的数值 = 改感知行为，改完必须跑 py -3.10 -X utf8 runner/replay.py --frames <黄金帧包> 且 mismatch=0。",
+  "global": {
+    "diff_threshold": 60,
+    "diff_stride": 8,
+    "bright_stride": 4
+  },
+  "hud": {
+    "_note": "战斗场次（S3-4b 后半「面边界判据」）的读取参数。★不是「相位」，所以不挂在 screens 下：HUD 在 command / card_select / target_select / popup 里同时存在，把它当相位会与 _REQUIRED_ELEMENTS 的相位语义打架。解析器 = runner/hud_wave.py（纯 CV，不用 OCR）。wave_box 是 1600x900 基准像素，运行时按帧尺寸缩放；改这里 = 改面边界判据，改完要跑 scripts 里的全量读数回归。",
+    "wave_box": [
+      1080,
+      8,
+      1200,
+      58
+    ],
+    "wave_digit_template": "anchors/hud_wave_digits.png",
+    "wave_binarize_th": 200,
+    "wave_score_min": 0.7,
+    "wave_margin_min": 0.25,
+    "wave_min_white_px": 40,
+    "wave_gap_min": 4,
+    "wave_gap_max": 22,
+    "wave_blob_min_h": 8,
+    "wave_blob_min_w": 3,
+    "wave_max_value": 9
+  },
+  "screens": {
+    "command": {
+      "_note": "技能/行动选择界面。两条证据：右下蓝圆盘像素数 + 圆盘结构模板（2026-09-03 第7轮：单靠蓝像素会被入场动画水纹击穿，attack_px=4026 无圆盘）",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "disc_blue",
+              "kind": "metric",
+              "conf": {
+                "attack_center": [
+                  0.8875,
+                  0.855556
+                ],
+                "attack_radius": 60,
+                "attack_min_px": 3000,
+                "attack_max_px": 30000
+              },
+              "_note": "圆盘 (1420,770) r60：真 command 5768 / 选卡帧 1255（4.6 倍分离）"
+            },
+            {
+              "name": "disc_shape",
+              "kind": "template",
+              "required": true,
+              "conf": {
+                "attack_disc_template": "anchors/attack_disc.png",
+                "attack_disc_region": [
+                  0.8125,
+                  0.711111,
+                  0.9875,
+                  1.0
+                ],
+                "attack_disc_score": 0.6,
+                "attack_disc_missing_score": 1.0
+              },
+              "_note": "实测分离：真 command 1.000 / 入场水纹 0.195 / 选卡 0.344 / 演出白闪 0.148 / 报酬页 0.165 / 助战 0.228 → 阈值 0.60（余量 0.256）。模板缺失时 missing_score=1.0 = 退回蓝像素单条件旧行为"
+            }
+          ]
+        }
+      }
+    },
+    "card_select": {
+      "_note": "选卡界面：攻击圆盘消失，底部五卡全带 (60..1560, 560..780) 的高饱和像素按 6 桶分布",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "card_band",
+              "kind": "metric",
+              "conf": {
+                "card_region": [
+                  0.0375,
+                  0.622222,
+                  0.975,
+                  0.866667
+                ],
+                "card_buckets": 6,
+                "card_bucket_min_px": 3000,
+                "card_bucket_need": 4,
+                "vivid_v": 190,
+                "vivid_s": 120
+              },
+              "_note": "真选卡帧 6 桶均 ≥4300；非选卡帧 ≤1480（阈值 3000）。B2 修复：旧区 (280,560,1480,780) 排除卡1、截断卡5 → 改为覆盖五卡全带"
+            }
+          ]
+        }
+      }
+    },
+    "result": {
+      "_note": "结算/战果页。三条任一成立：胜利页模板 / 战斗结果横幅 / 全帧亮像素兜底。结构得分会写进 feat，供 plan_runner strict_result 二次把关（演出白屏 bright≈1.0 但结构≈0）",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "result_banner",
+              "kind": "template",
+              "required": true,
+              "conf": {
+                "result_banner_template": "anchors/result_banner.png",
+                "result_banner_region": [
+                  0.375,
+                  0.011111,
+                  0.63125,
+                  0.133333
+                ],
+                "result_banner_score": 0.6
+              },
+              "_note": "真'战斗结果'页 banner≈0.99 / 演出白闪 ≤0.36"
+            },
+            {
+              "name": "victory",
+              "kind": "template",
+              "required": true,
+              "conf": {
+                "victory_template": "anchors/victory_screen.png",
+                "victory_tpl_score": 0.75
+              }
+            },
+            {
+              "name": "bright_floor",
+              "kind": "metric",
+              "conf": {
+                "result_bright_min": 0.45
+              },
+              "_note": "白色'报酬'页 bright=1.0、结构分=0 → 只能靠亮度兜底"
+            }
+          ]
+        }
+      }
+    },
+    "bond_up": {
+      "_note": "羁绊等级提升面板：两套样式（月光关金色横幅 / 诺亚关黑面板标题带），多模板任一命中",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "banner",
+              "kind": "template",
+              "conf": {
+                "bond_up_template": "anchors/bond_up_banner.png",
+                "bond_up_region": [
+                  0.225,
+                  0.08,
+                  0.8875,
+                  0.333333
+                ],
+                "bond_up_tpl_score": 0.6
+              },
+              "_note": "面板帧 1.000 / 无面板战斗结果页 0.071 / command 0.096 / 选卡 -0.017 / AP 弹窗 0.172"
+            },
+            {
+              "name": "title",
+              "kind": "template",
+              "conf": {
+                "bond_up_title_template": "anchors/bond_up_title.png",
+                "bond_up_title_region": [
+                  0.0625,
+                  0.216667,
+                  0.96875,
+                  0.288889
+                ],
+                "bond_up_title_score": 0.6
+              },
+              "_note": "C15：诺亚/月光两关黑面板 → 金色横幅模板分离度只有 0.292，标题带 0.997~1.000"
+            },
+            {
+              "name": "banner_big",
+              "kind": "template",
+              "conf": {
+                "bond_up_banner2_template": "anchors/bond_up_banner2.png",
+                "bond_up_banner2_region": [
+                  0.1875,
+                  0.066667,
+                  1.0,
+                  0.355556
+                ]
+              },
+              "_note": "C16：弓冠关第三种样式（金色大字横幅压在战斗结果页上，位置/缩放都不同）。201 帧实测：该样式 13 帧全 1.000，其余 188 帧最高 0.166"
+            }
+          ]
+        }
+      }
+    },
+    "popup": {
+      "_note": "弹窗态：状态变化弹窗 + 『设定选择顺序』设置弹窗（后者覆盖在选卡画面上，会把整帧骗成 card_select）",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "status",
+              "kind": "template",
+              "conf": {
+                "popup_template": "anchors/status_popup.png",
+                "popup_tpl_score": 0.6
+              }
+            },
+            {
+              "name": "sort_dialog",
+              "kind": "template",
+              "conf": {
+                "sort_dialog_template": "anchors/sort_dialog_title.png",
+                "sort_dialog_region": [
+                  0.25,
+                  0.044444,
+                  0.8125,
+                  0.133333
+                ],
+                "sort_dialog_score": 0.6
+              },
+              "_note": "2026-09-13 修 #3：本帧 1.000 / 27 张其它证据帧 ≤0.228"
+            },
+            {
+              "name": "select_target",
+              "kind": "template",
+              "conf": {
+                "select_target_template": "anchors/select_target_title.png",
+                "select_target_region": [
+                  0.325,
+                  0.211111,
+                  0.5625,
+                  0.308889
+                ],
+                "select_target_tpl_score": 0.7
+              },
+              "_note": "2026-11-08 真机：「请选择对象」目标选择模态（御主技能3 这类要点名的技能）。★2026-11-13 重裁模板为**纯文字带** 52x194（真模态帧 (706,214)-(900,266)，只留「请选择对象」六个白字），区域改 (520,190)-(900,278)——旧模板 49x217 连标题右侧暗背景一起裁进去了，被「技能使用」弹窗的白字打到 0.726（阈值 0.70 压不住）；新模板实测 模态帧 1.000 / 389 张 work 帧第 13 名 0.476（余量 0.524）/ 最难负样本 f0081_tap_verify 0.395。★区域右边界必须 ≥900：收到 800 会把模板右半切掉，12 张真模态帧全掉到 0.264。★命中才允许点从者立绘（keymap.select_target.slots），否则那几个坐标上是战斗中的从者立绘。"
+            },
+            {
+              "name": "order_change",
+              "kind": "template",
+              "conf": {
+                "order_change_template": "anchors/order_change_title.png",
+                "order_change_region": [
+                  0.26875,
+                  0.194444,
+                  0.7375,
+                  0.266667
+                ],
+                "order_change_tpl_score": 0.7
+              },
+              "_note": "2026-12-13：换人面板（御主技能「换人服」点开后的前后排选择框）。判据=**纯文字带**模板 34x686（真面板帧 (470,188) 裁，只含「请从首发成员和候补成员中，分别挑选1名想要交换的成员」一行白字），区域 (430,175)-(1180,240)。实测分离：62 张面板帧全部 ≥0.939（多数 1.000）/ 682 张 work+tests+quests 的 1600x900 帧最高 0.452（support_frame_0908_ref.png），阈值 0.70 余量 0.239。★用途：order_change 执行器**只负责在面板里点击**，开面板由前置原子负责（御主服技能 / 从者技能 / 场地效果都可能开它），所以点槽位之前必须用这条判据确认面板**真的在屏上**——面板不在时那两个坐标落在从者立绘上，点中会弹「宝具详细」把回合卡死。2026-12-13 之前这里还兼着「别重复开面板」的用途（旧版 order_change 会自己点 master:open，toggle 把面板点关 → 等 command 超时 → wz_jg_s1 第 3/4 原子中断），职责收窄后那部分已删除。★该面板相位归类是 other（bright 0.114 < overlay_bright_min 0.16），不能拿 popup 判据去等它。"
+            }
+          ]
+        }
+      }
+    },
+    "target_select": {
+      "_note": "『请选择对象』目标选择弹窗（标题带纯文字模板；2026-11-13 起与 popup 里的 select_target 元素共用同一套判据）",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "dialog",
+              "kind": "template",
+              "conf": {
+                "select_target_template": "anchors/select_target_title.png",
+                "select_target_region": [
+                  0.325,
+                  0.211111,
+                  0.5625,
+                  0.308889
+                ],
+                "select_target_tpl_score": 0.7
+              },
+              "_note": "2026-11-13 修：原来这里挂的是 target_template/target_tpl_score（anchors/target_dialog.png），但那张图的内容其实是「状态变化详细 Buff&Debuff」弹窗，真模态帧只有 -0.028、389 张 work 帧最高 0.332 → 阈值 0.7 下永远是死分支。现改走纯文字带标题模板（与 plan_runner._resolve_skill_target 同一套判据，口径统一）。元素名必须留 dialog（cv.py 的 _REQUIRED_ELEMENTS 认这个名字）。"
+            }
+          ]
+        }
+      }
+    },
+    "defeat": {
+      "_note": "失败续关界面（整帧缩略模板）",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "screen",
+              "kind": "template",
+              "required": true,
+              "conf": {
+                "defeat_template": "anchors/defeat_screen.png",
+                "defeat_tpl_score": 0.75
+              }
+            }
+          ]
+        }
+      }
+    },
+    "overlay": {
+      "_note": "通用暗屏弹窗（含 AP 回复弹窗帧）。判定还需叠加攻击像素不足 + 卡桶证据不足两个条件（在 classify 里，属语义不在本文件）",
+      "variants": {
+        "default": {
+          "elements": [
+            {
+              "name": "bright_band",
+              "kind": "metric",
+              "conf": {
+                "overlay_bright_min": 0.16,
+                "overlay_bright_max": 0.25
+              },
+              "_note": "出卡界面亮度域 0.162~0.167 与该带结构性重叠 → 必须靠卡桶证据否掉（C12）"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "forbidden_screens": {
+    "_note": "S1 闸门3：识别到这些画面就**一律不点击**（含圣晶石行 / 申请好友入口）。模板与 gui/battle_loop.py 同一批 anchors，避免重复标定",
+    "ap_recover": {
+      "template": "anchors/ap_recover.png",
+      "region": [
+        0.1875,
+        0.022222,
+        0.8125,
+        0.333333
+      ],
+      "threshold": 0.6,
+      "_why": "行动力回复弹窗（AP 不足）——圣晶石行就在这个画面里",
+      "_seen": "弹窗帧 1.0 / 助战列表 0.21、战斗 0.15、结算 0.17、连续出击 0.17"
+    },
+    "friend_request": {
+      "template": "anchors/friend_request_title.png",
+      "region": [
+        0.2375,
+        0.166667,
+        0.7625,
+        0.4
+      ],
+      "threshold": 0.6,
+      "_why": "『是否发送好友申请?』弹窗——右下就是『申请好友』按钮（不可撤回）",
+      "_seen": "本帧 1.000 / 171 张负样本 ≤0.298"
+    }
+  },
+  "legacy": {
+    "_note": "deprecated 但仍然被旧链路（skill_state / buff_active）读的旋钮。保留是为了不悄悄改旧行为；新代码不要再用",
+    "skill_bright_min": 150,
+    "skill_sat_min": 80,
+    "skill_refs": {
+      "d": "d_unreleased.png"
+    },
+    "skill_ref_tpl_score": 0.6,
+    "buff_template": "anchors/buff_skillA.png",
+    "buff_tpl_score": 0.55,
+    "buff_region": [
+      0.40625,
+      0.844444,
+      0.78125,
+      0.977778
+    ],
+    "_target_note": "2026-11-13：target_template/target_tpl_score 已退役（模板 anchors/target_dialog.png 的内容其实是『状态变化详细』弹窗，判据死代码）。下面两项只为兼容 _target_score() 的旧调用者而保留，classify() 已改用 select_target_*",
+    "target_template": "anchors/target_dialog.png",
+    "target_tpl_score": 0.7
+  },
+  "enemy_bars": {
+    "_note": "2026-12-10：敌方血条槽位读取器（runner/enemy_bars.py）的参数。★血条**不随敌数重排**：三个槽位几何固定（实测 work/annotated_enemies.png 红填充 109..278/421..590/734..903），敌人死了只是该槽整条消失。slots/*_band_y 是 1600x900 基准像素，运行时按帧宽等比缩放；prim_min_frac=0.20 落在实测两簇之间（有敌人 0.29–0.86，空槽恒 0.00；0.29 是 Boss 槽被金色星形图标挡住左端的下限）。改这里 = 改选敌行为，改完跑 py -3.10 -X utf8 runner/enemy_bars.py work/*.png work/_live/*.png 复核。",
+    "slots": [
+      [
+        108,
+        279
+      ],
+      [
+        420,
+        591
+      ],
+      [
+        732,
+        903
+      ]
+    ],
+    "gold_band_y": [
+      41,
+      46
+    ],
+    "gold_tol": 30,
+    "red_band_y": [
+      47,
+      57
+    ],
+    "red_min_s": 120,
+    "red_min_v": 110,
+    "num_band_y": [
+      45,
+      66
+    ],
+    "num_min_s": 60,
+    "num_min_v": 200,
+    "prim_min_frac": 0.2,
+    "gold_min_frac": 0.15,
+    "red_min_frac": 0.15,
+    "num_min_frac": 0.1,
+    "slot_pad": 12,
+    "marker_roi": [95, 150, 700, 400],
+    "marker_cx": [151, 359, 546],
+    "marker_dx_max": 110,
+    "marker_red_h": 12,
+    "marker_red_s": 110,
+    "marker_red_v": 120,
+    "marker_blue_h": [95, 125],
+    "marker_blue_s": 120,
+    "marker_blue_v": 130,
+    "marker_blue_v_loose": 80,
+    "marker_red_v_loose": 80,
+    "marker_min_area": 700,
+    "marker_min_h": 78,
+    "marker_max_h": 118,
+    "marker_min_w": 44,
+    "marker_max_w": 64,
+    "marker_bot_frac": 0.30,
+    "marker_close": 5,
+    "_marker_schema": 1,
+    "_marker_note": "2026-12-10（v2.1.3）：selected_slots() 用的「目标」标记判据。★尺寸门限是**双侧有界**的：真标记实测 w51..55 / h82..100，必须同时卡 marker_min_w=44、marker_max_w=64、marker_min_h=78、marker_max_h=118 —— v2.1.2 只卡下限（w<=90、h>=70）时，立绘红块（w67/h131）与砖墙（w73/h116）会被读成「已选中」，全帧 327 张里 11 张误报。marker_bot_frac=0.30 是第二条：菱形下端收成尖角（最底 5 行填充率 0.077..0.208），剧情立绘的脸侧红块底部是齐边（0.664），靠它分开。★别收紧 marker_dx_max —— 标记 x 随立绘漂移，真帧 now3.png 的标记在 cx=459（dx=87）。标记画在**立绘胸口**（簇心 x=151/359/546、cy≈237），不在血条上；且**有红/蓝两种配色**（与职阶无关，同位置同尺寸），所以两个颜色取并集——只用任一色会漏一半帧（只红漏 12 帧 / 只蓝漏 5 帧）。marker_cx 是标记锚点，与血条中心 193/505/818 **不是同一组数**，别混用。★_marker_schema=1 是给 package/entry.py 的 migrate_enemy_bars_thresholds() 用的版本号：migrate_config() 的 _merge_missing 只补缺失键、不改已有值，所以把 marker_max_w 90→64、marker_min_h 70→78 这种**改值**永远送不到 HOME，必须靠这个迁移按「仍等于历史默认值才覆盖」逐键推送。改完跑 py -3.10 -X utf8 runner/enemy_bars.py 与 tests/test_enemy_bars.py ★2026-12-10 真机补丁（两级门限）：card_select 相位整屏被压暗到约 0.68 倍，同一枚「目标」标记 V 峰值从 254 掉到 179（S 与几何尺寸都不变，仍是 w52..56 / h97..100）。严格门限下标记被切成碎片（h66..76、area 516..599），被 marker_min_h=78 挡掉 ⇒ selected_slots() 在选卡界面恒读空 ⇒ play_select_enemy 点完读不到选中框、三次重试后报 select_enemy_not_selected，用户在选卡界面根本切不了目标。修法：selected_slots() 先按严格门限读，读不到才退到第二级 marker_blue_v_loose=80 / marker_red_v_loose=80 再读一次（info[selected_level] 写 strict/loose 便于排障）。★只降 V 不降 S：S 两相位都是 213，同时降 S 会让背景连成大片——738 帧扫描里有 10 张原本读对的帧反而读空。也**不要**直接把 marker_blue_v 本身调低：738 帧里有 7 张非战斗帧（结算水晶、弹窗红框）会冒出来。串联后实测 8 张误报帧全空、7 张真值帧全对。"
+  }
+}
