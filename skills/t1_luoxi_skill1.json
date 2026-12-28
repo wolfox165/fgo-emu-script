@@ -1,0 +1,12 @@
+{
+ "schema_version": 1,
+ "name": "t1_luoxi_skill1",
+ "note": "S1 面开场：娄希（第 3 位）技1。由 runner/record_to_atoms.py 从 record_store/娄希C夏借乌蝇哥三宝具.json 的 S1 段提取（该段无未映射手势）。",
+ "atoms": [
+  {
+   "op": "use_servant_skill",
+   "servant": 3,
+   "skill": 1
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "schema_version": 1,
+ "name": "t3_char_lotte_finish",
+ "note": "S3 面技能序列（提取器从录像生成）：夏洛特技3（target=3）→ 奥伯龙技1 → **奥伯龙技2（target=3）** → **御主技1（target=3）**。★2026-11-08 更正两处：① 原文写的「娄希技1 → 娄希技2」是错的——技能键按**先发槽位**分段（a-c=槽1 夏洛特 / d-f=槽2 奥伯龙 / g-i=槽3 娄希，见 keymap.skills_slots），所以 servant=2 的两条是**奥伯龙**的技能；③ 奥伯龙技2 与御主技1 也要选目标，用户指定都是**娄希**（奥伯龙技1 不需要选）；② 夏洛特技3 真机会弹「请选择对象」，用户拍板选**娄希（先发槽 3）**，故补 target。该段原有 1 个已实测无响应的手势 (1250,556)（己方立绘空隙），在 quests/大空洞/record_ignore.json 里声明后按忽略处理。",
+ "atoms": [
+  {
+   "op": "use_servant_skill",
+   "servant": 1,
+   "skill": 3,
+   "target": 3,
+   "note": "2026-11-08 真机：夏洛特技3 会弹「请选择对象」，用户指定选娄希（先发槽 3）。执行器用 anchors/select_target_title.png 判据命中才点，点完复检模态关闭。"
+  },
+  {
+   "op": "use_servant_skill",
+   "servant": 2,
+   "skill": 1
+  },
+  {
+   "op": "use_servant_skill",
+   "servant": 2,
+   "skill": 2,
+   "target": 3,
+   "note": "2026-11-08 用户补充：奥伯龙技2 同样指定娄希（先发槽 3）。"
+  },
+  {
+   "op": "use_master_skill",
+   "skill": 1,
+   "target": 3,
+   "note": "2026-11-08 用户补充：御主技1 同样指定娄希（先发槽 3）。"
+  }
+ ]
+}

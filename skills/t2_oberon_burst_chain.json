@@ -1,0 +1,28 @@
+{
+ "schema_version": 1,
+ "name": "t2_oberon_burst_chain",
+ "note": "S2 面技能序列（由 runner/record_to_atoms.py 从录像提取）：娄希技3 → **御主技3（target=3=娄希）** → 夏洛特技1 → 夏洛特技2。★2026-11-08 两处人工/规则修正：① 御主技3 现在会弹「请选择对象」（用户拍板选娄希），补了 target；② 录像 t=13001 对同一技能键的连点由提取器 SKILL_DUP_MS 合并，不再生成第二个「夏洛特技2」（同回合连放同一技能必撞 CD，实测 reason=skill_unavailable）。",
+ "atoms": [
+  {
+   "op": "use_servant_skill",
+   "servant": 3,
+   "skill": 3
+  },
+  {
+   "op": "use_master_skill",
+   "skill": 3,
+   "target": 3,
+   "note": "2026-11-08 真机：御主技能3 点完会弹「请选择对象」，用户指定选**娄希（先发槽 3）**。执行器用 anchors/select_target_title.png 判据命中才点，点完复检模态关闭。"
+  },
+  {
+   "op": "use_servant_skill",
+   "servant": 1,
+   "skill": 1
+  },
+  {
+   "op": "use_servant_skill",
+   "servant": 1,
+   "skill": 2
+  }
+ ]
+}
