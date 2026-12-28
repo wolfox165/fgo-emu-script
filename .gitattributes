@@ -1,0 +1,11 @@
+# 行尾策略（2026-09-21 新增，作用域仅限启动器）
+#
+# 背景：本仓库 core.autocrlf=true，会把文本文件的行尾在入库时归一成 LF。
+# 但 package/launcher/ 下的 .bat 往往会被部署到运行目录作为真源副本，
+# 其工作流要求**与运行副本逐字节一致**（部署后用 `fc /b` 判是否漂移）。
+# 若不关转换：launch_emu_with_official_adb.bat（现场 CRLF）入库后 blob 变 LF，
+# 仓库副本与运行副本字节不同，"逐字节存档"的承诺不成立。
+#
+# → 这两个 .bat 声明为 -text（不做行尾/编码转换，按原字节存取）。
+# 注意：只作用于本目录，不改变仓库其它文件既有的 autocrlf 行为。
+package/launcher/*.bat -text

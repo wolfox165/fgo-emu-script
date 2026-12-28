@@ -1,0 +1,51 @@
+name: Bug 报告
+description: 报告一个可复现的问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认已阅读 README 的能力边界与安全铁律，
+        并**不要**上传游戏截图素材、账号信息、内网地址或个人路径（请脱敏后粘贴日志）。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 见 runner/version.py 中的 VERSION
+      placeholder: "2.1.10"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      description: Windows 版本、模拟器版本与分辨率、Python 版本
+      placeholder: "Windows 11 / 雷电 14 / 1600x900 / Python 3.10"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果（含脱敏后的日志/报错）
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已确认日志与附件中不含个人隐私信息与游戏素材
+          required: true
