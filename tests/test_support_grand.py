@@ -13,9 +13,9 @@
   1. 行类型判定（`概念礼装` 标签模板）在混排帧上准确；
   2. 冠位行参照只命中冠位行、普通行参照只命中普通行；
   3. 礼装被换掉 → 名字/头像都对也**不算命中**（AND 语义）；
-  4. v1 旧参照（没有 kind / 礼装）仍能载入并按旧窗口工作（零回归）。
+  4. 旧版参照（v1/v2 或缺模板）一律拒绝载入并说明原因（2026-12-29 统一为唯一判定流程 v3；
+     屏幕底部被截断的行取不到礼装模板，保存时也拒绝）。
 """
-
 # --- 素材夹具门禁：公开仓库不带游戏画面素材（见 docs/ASSETS.md），缺了就整体跳过 ---
 try:
     from _assets_guard import require_assets as _require_assets
@@ -80,12 +80,20 @@ class TestPerRowRefs(unittest.TestCase):
         self.bl = make_loop()
 
     def test_each_row_ref_hits_only_itself(self):
-        for row in (1, 2, 3):
+        """完整可见的行（1、2 行）保存后只命中自己。"""
+        for row in (1, 2):
             ok, msg = BL.save_support_ref(self.img, row=row)
             self.assertTrue(ok, msg)
             hit = self.bl._scan_support_page(self.img, BL.get_support_ref())
             self.assertIsNotNone(hit, "第%d行参照在本帧上没命中" % row)
             self.assertEqual(hit[0], row, "第%d行参照命中了第%d行" % (row, hit[0]))
+
+    def test_truncated_bottom_row_cannot_be_saved(self):
+        """第 3 行贴屏幕底部、礼装槽被截断取不到模板 → 保存必须拒绝并说明。"""
+        ok, msg = BL.save_support_ref(self.img, row=3)
+        self.assertFalse(ok)
+        self.assertIn("第 3 行", msg)
+        self.assertIn("礼装模板", msg)
 
     def test_grand_ref_records_three_ce_crops(self):
         BL.save_support_ref(self.img, row=1)
@@ -153,29 +161,31 @@ class TestCeMismatchHint(unittest.TestCase):
         self.assertIsNone(self.bl._scan_support_page(self.img, self.ref))
         hint = getattr(self.bl, "_ce_reject_hint", None)
         self.assertIsNotNone(hint, "礼装不符没有留下提示")
-        self.assertIn("保存第一行", hint, "提示里没告诉用户怎么修")
+        self.assertIn("保存参照行", hint, "提示里没告诉用户怎么修")
         self.assertIn("#2=", hint, "提示里没说清是哪一张礼装")
 
     def test_summary_is_set_so_gui_shows_it(self):
         self.bl._scan_support_page(self.img, self.ref)
         summary = getattr(self.bl, "summary", "")
         self.assertIn("礼装", summary, "GUI 摘要里没有礼装相关提示")
-        self.assertIn("保存第一行", summary)
+        self.assertIn("保存参照行", summary)
 
 
-class TestV1Compat(unittest.TestCase):
-    """v1 参照（2026-11-07 之前存的）必须还能载入并按旧窗口工作。"""
+class TestOldRefRejected(unittest.TestCase):
+    """v1/v2 旧参照（缺从者名条 / 带 mode 开关）必须拒绝，不猜、不降级。"""
 
     def setUp(self):
         shutil.rmtree(TMP, ignore_errors=True)
         os.makedirs(TMP, exist_ok=True)
         self.qd = TMP
         self.img = pd.load_frame(MIXED_FRAME)
+        BL.clear_support_ref()
 
     def tearDown(self):
+        BL.clear_support_ref()
         shutil.rmtree(TMP, ignore_errors=True)
 
-    def test_v1_payload_loads_without_kind(self):
+    def test_v1_payload_is_rejected_with_reason(self):
         name = self.img[BANDS[1][0] + 12:BANDS[1][0] + 52, 296:540]
         port = BL._crop_box(self.img, BANDS[1][0], BL.SUP_PORT_BOX["normal"])
         payload = {"version": 1, "label": "旧参照", "row": 2,
@@ -183,13 +193,9 @@ class TestV1Compat(unittest.TestCase):
                    "portrait_png": BL._b64_png(port)}
         with open(BL._support_ref_path(self.qd), "w", encoding="utf-8") as f:
             json.dump(payload, f)
-        self.assertTrue(BL.load_support_ref(self.qd))
-        ref = BL.get_support_ref()
-        self.assertIsNone(ref.get("kind"))
-        self.assertIsNone(ref.get("ce"))
-        # 旧参照走旧窗口：不崩即可（能否命中取决于旧窗口覆盖，不做断言）
-        bl = make_loop()
-        bl._scan_support_page(self.img, ref)
+        self.assertFalse(BL.load_support_ref(self.qd))
+        self.assertIn("version", BL.support_ref_error())
+        self.assertIsNone(BL.get_support_ref())
 
 
 class TestCeHintOnlyForNameMatch(unittest.TestCase):

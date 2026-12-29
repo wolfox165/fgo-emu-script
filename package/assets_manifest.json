@@ -1,8 +1,8 @@
 {
  "generated_by": "package/gen_manifest.py",
- "version": "2.1.10",
+ "version": "2.1.13",
  "count": 422,
- "total_bytes": 29881462,
+ "total_bytes": 29913869,
  "files": {
   "gui/card_refs/emblems.json": "69cc6dd7488be5ccd5352a5db717a46f433f9efc6b1278c35e68aef019a8a0e0",
   "gui/card_refs/emblem_blue_a.png": "6ef218b0c2a0778d575b091ad9b3efb0228ce33d6dbd117271e9d8a9f0bebb37",
@@ -310,7 +310,7 @@
   "quests/月光学姐杀狐2T/emblems.json": "9c6ea9b162fb4019d3e00a811f2b6f40ea83f94c9c5e372848a7c75c1a778a2f",
   "quests/月光学姐杀狐2T/plan.ir.json": "88245eaf819a5023bcee70842e532fe2a96049ce1017834c8ec47c67df184982",
   "quests/月光学姐杀狐2T/plan.json": "e5425548fd656841e28be805f72190adcd1670ac38f5e4ececce50d72efc24a9",
-  "quests/月光学姐杀狐2T/support_ref.json": "74616e825948ef8fba90dd990749e502fd793fe998b134be03100ee12e2f213c",
+  "quests/月光学姐杀狐2T/support_ref.json": "e6dca871eb12636ad547893cc3ff2075b376dd38ea5b172e59e3d28c54895910",
   "quests/月光学姐杀狐2T/emblems/blue_A.png": "6ef218b0c2a0778d575b091ad9b3efb0228ce33d6dbd117271e9d8a9f0bebb37",
   "quests/月光学姐杀狐2T/emblems/hua_zi.png": "6ef218b0c2a0778d575b091ad9b3efb0228ce33d6dbd117271e9d8a9f0bebb37",
   "quests/月光学姐杀狐2T/emblems/red_A.png": "e34fdf40a9d733f950c16272e37f1d5012cef2ccfeed6d4931497634fc168c74",
@@ -422,7 +422,7 @@
   "example/命运-冠位指定操作录制(3).record": "ae4f2ffd99a994c54389f1e802d80c7825c88172bfd33cafd2cda7842ee81ad1",
   "example/娄希C夏借乌蝇哥三宝具.record": "436f4ae4006862c182c6d015c875df675bad5fdf86dd08c215b8c1698c021fa8",
   "example/学姐杀狐2T月光.record": "37276c437f5559ee0821710446c69bfe438a381bab634485f21af65852f7be0b",
-  "gui/keymap.json": "194e230c2c746e3be93f54f14f864c00da830bb921cb30631d857ab7f196518e",
+  "gui/keymap.json": "92d0d50943317a971b506aa91400b21e1c5cb9d19ad9279ceb44c28f62bf14e2",
   "gui/loop_support.json": "a6c5b6a358103fcf9aa586c95f848a41796c18712eb7467ab4bc37d89d5c268d",
   "gui/device.json": "26451bc9828379559e4ef9eaaee628ce7e86e6c097b9a7c1c40095fc7135bc41",
   "cv.json": "7ae2a23cb6e784d93a6a60957da626d4933c1b7fbdc33d1832d85824eda34fd5"

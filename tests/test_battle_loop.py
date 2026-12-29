@@ -5,7 +5,6 @@
 其 2 条行带会骗过 _is_support_screen → 必须先检测处理再进助战匹配。
 现场帧 = work/ap_recover_live.png（脚本曾把它当助战列表滚动/刷新，rc=6）。
 """
-
 # --- 素材夹具门禁：公开仓库不带游戏画面素材（见 docs/ASSETS.md），缺了就整体跳过 ---
 try:
     from _assets_guard import require_assets as _require_assets
@@ -856,7 +855,7 @@ class TestSupportRef(unittest.TestCase):
         tab_taps = [t for t in bl.adb.taps if t[1] == 155]
         self.assertEqual(len(tab_taps), 1, "命中后不该再动页签：%r" % (tab_taps,))
 
-    # ---- 2026-11-15：礼装判定开关要能"真正生效"（存得下、读得回、改得动） ----
+    # ---- 2026-12-29：助战参照统一为唯一判定流程（schema v3，无 mode/require_ce 开关） ----
 
     def _ref_dir(self, name):
         qd = os.path.join(ROOT, "tests", "_tmp", name)
@@ -866,83 +865,32 @@ class TestSupportRef(unittest.TestCase):
             os.remove(p)
         return qd
 
-    def test_save_records_require_ce_flag(self):
-        """`save_support_ref(require_ce=True)` 必须写进 support_ref.json。
-
-        改之前这里**写死 `"require_ce": False`**，于是无论怎么存都"生效不了"——
-        `mode="servant"` 下礼装分永远只记录不拦，日志里 `礼装=0.199` 一直冒
-        却没有任何后果（2026-11-15 用户问"0.19 是不是三次不同礼装"才发现）。
-        """
-        qd = self._ref_dir("bl_require_ce_on")
+    def test_save_uses_unified_schema_without_switches(self):
+        """保存即 v3：没有 mode、没有 require_ce；落盘与内存读回一致。"""
+        qd = self._ref_dir("bl_unified_schema")
         ok, msg = BL.save_support_ref(load_frame(SUPPORT_REF_FRAME),
-                                      quest_dir=qd, require_ce=True)
+                                      quest_dir=qd)
         self.assertTrue(ok, msg)
-        self.assertIs(BL.get_support_ref().get("require_ce"), True,
-                      "内存参照没记下 require_ce")
+        mem = BL.get_support_ref()
+        self.assertNotIn("mode", mem)
+        self.assertNotIn("require_ce", mem)
         with open(os.path.join(qd, BL.SUPPORT_REF_JSON),
                   encoding="utf-8") as f:
             disk = json.load(f)
-        self.assertIs(disk.get("require_ce"), True, "落盘的 require_ce 不是 True")
-        # 读回来还要是 True（否则运行时拿到的还是宽松版）
+        self.assertEqual(disk.get("version"), BL.SUPPORT_REF_VERSION)
+        self.assertNotIn("mode", disk)
+        self.assertNotIn("require_ce", disk)
         BL.clear_support_ref()
         self.assertTrue(BL.load_support_ref(qd))
-        self.assertIs(BL.get_support_ref().get("require_ce"), True)
+        self.assertNotIn("mode", BL.get_support_ref())
+        self.assertNotIn("require_ce", BL.get_support_ref())
 
-    def test_require_ce_defaults_to_false(self):
-        """不传 = 关（历史行为零回归）；旧参照没有这个字段也当 False 读。"""
-        qd = self._ref_dir("bl_require_ce_default")
-        ok, msg = BL.save_support_ref(load_frame(SUPPORT_REF_FRAME), quest_dir=qd)
-        self.assertTrue(ok, msg)
-        with open(os.path.join(qd, BL.SUPPORT_REF_JSON),
-                  encoding="utf-8") as f:
-            disk = json.load(f)
-        self.assertIs(disk.get("require_ce"), False)
-        # 模拟"旧参照"：把字段删掉再读
-        disk.pop("require_ce")
-        with open(os.path.join(qd, BL.SUPPORT_REF_JSON), "w",
-                  encoding="utf-8") as f:
-            json.dump(disk, f, ensure_ascii=False, indent=1)
-        BL.clear_support_ref()
-        self.assertTrue(BL.load_support_ref(qd))
-        self.assertIs(bool(BL.get_support_ref().get("require_ce")), False)
-        self.assertIs(BL.support_ref_require_ce(qd), False)
-
-    def test_set_require_ce_only_flips_the_flag(self):
-        """拨开关只改标志位，**不动任何模板**（礼装/名字/头像 base64 必须逐字节相同）。
-
-        用户改一个布尔值不该被迫再截一次图；模板没变，变的是它算不算判据。
-        """
-        qd = self._ref_dir("bl_require_ce_toggle")
-        ok, msg = BL.save_support_ref(load_frame(SUPPORT_REF_FRAME), quest_dir=qd)
-        self.assertTrue(ok, msg)
-        path = os.path.join(qd, BL.SUPPORT_REF_JSON)
-        with open(path, encoding="utf-8") as f:
-            before = json.load(f)
-        self.assertIs(before.get("require_ce"), False)
-        ok, msg = BL.set_support_ref_require_ce(qd, True)
-        self.assertTrue(ok, msg)
-        with open(path, encoding="utf-8") as f:
-            after = json.load(f)
-        self.assertIs(after.get("require_ce"), True)
-        for k in ("ce_png", "name_png", "portrait_png", "servant_png",
-                  "kind", "mode", "row", "ce_boxes", "servant_box"):
-            self.assertEqual(after.get(k), before.get(k),
-                             "改 require_ce 时动了 %s（不该动任何模板）" % k)
-        self.assertIs(BL.support_ref_require_ce(qd), True)
-        # 内存参照同步（同一 quest_dir 才会同步）
-        self.assertIs(BL.get_support_ref().get("require_ce"), True)
-        # 能拨回去
-        self.assertTrue(BL.set_support_ref_require_ce(qd, False)[0])
-        self.assertIs(BL.support_ref_require_ce(qd), False)
-
-    def test_set_require_ce_without_ref_says_so(self):
-        """本关还没存过参照时，拨开关要给明确提示，不能假装成功。"""
-        qd = self._ref_dir("bl_require_ce_missing")
-        ok, msg = BL.set_support_ref_require_ce(qd, True)
-        self.assertFalse(ok)
-        self.assertIn("support_ref.json", msg)
-        self.assertIsNone(BL.support_ref_require_ce(qd))
-        self.assertIsNone(BL.support_ref_require_ce(None))
+    def test_single_judgement_path(self):
+        """旧双轨接口必须全部消失：只留一条判定流程。"""
+        for name in ("pick_servant_row", "_scan_by_servant",
+                     "set_support_ref_require_ce", "support_ref_require_ce"):
+            self.assertFalse(hasattr(BL, name),
+                             "旧接口 %s 还在 → 判定流程没统一" % name)
 
 
 class TestSettlementPanels(unittest.TestCase):
@@ -1106,7 +1054,7 @@ class TestPreflightBattleStart(unittest.TestCase):
         bl._snap = lambda name: load_frame(SUPPORT_REF_FRAME)
         ok = bl._preflight_battle_start()
         self.assertFalse(ok)
-        self.assertIn("保存第一行", bl.summary)
+        self.assertIn("保存参照行", bl.summary)
         self.assertEqual(bl.adb.taps, [])       # 无参照绝不盲点
 
     def test_preflight_live_support_autonavigates(self):
@@ -1141,7 +1089,7 @@ class TestPreflightBattleStart(unittest.TestCase):
             os.path.join(FIXTURES, "np_now.png"))    # 战斗界面也不行
         ok = bl._preflight_battle_start()
         self.assertFalse(ok)
-        self.assertIn("保存第一行", bl.summary)
+        self.assertIn("保存参照行", bl.summary)
         self.assertIn("不执行", bl.summary)
         self.assertEqual(bl.adb.taps, [])       # 零点击零注入
 

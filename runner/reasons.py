@@ -103,7 +103,7 @@ REASONS = {
         6, "计划里用了执行器还没接的动作原子",
         "该原子已在 IR 里定义（S3-1）但执行器未实现，先从计划里去掉或改回 macro"),
     "support_ref_missing": ReasonInfo(6, "未保存助战参照",
-                                      "GUI 点「保存第一行(参照)」后重试"),
+                                      "GUI 点「保存参照行…」后重试"),
     "cv_invalid": ReasonInfo(6, "画面库不合法（S2-B6 闸门）",
                              "cv.json 解析/结构问题；跑 tests.test_cv 看明细"),
     "template_missing": ReasonInfo(6, "必需模板缺失（S2-B6 闸门）",

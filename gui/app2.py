@@ -1810,15 +1810,6 @@ class MainWindow(QMainWindow):
         self.supp_row_sp.setToolTip("把当前助战列表的哪一行存为参照（1~3，"
                                      "= 你要借的那位好友所在行）")
         cal_row.addWidget(self.supp_row_sp)
-        # 2026-11-15：礼装是否参与判定。默认关（历史行为：只记录不拦）；
-        # 勾上之后"换个人/换张礼装"都会被拒，只有同一个人的同一套配置才放行。
-        self.supp_ce_cb = QCheckBox("礼装必须一致")
-        self.supp_ce_cb.setToolTip(
-            "勾上 = 礼装进 AND 门（只有同一个人的同一套配置才放行）。\n"
-            "不勾 = 礼装分只记录、不拦（按从者选时换个人也会命中）。\n"
-            "改完这项要重新点一次「保存参照行…」才会写进 support_ref.json。")
-        self.supp_ce_cb.toggled.connect(self._on_supp_ce_toggled)
-        cal_row.addWidget(self.supp_ce_cb)
         for b in (self.cal_btn, self.supp_btn):
             cal_row.addWidget(b)
         rv.addLayout(cal_row)
@@ -2038,7 +2029,6 @@ class MainWindow(QMainWindow):
         _ai = self.apple_cb.findData(_apple_gui)
         self.apple_cb.setCurrentIndex(_ai if _ai >= 0 else 0)
         self._sync_dsl_buttons()
-        self._sync_supp_ce_cb()
         self.render_sequence()
         self._refresh_dsl_note()
         self.status.setText("阶段: -   回合: -")
@@ -2873,45 +2863,11 @@ class MainWindow(QMainWindow):
             return
         import phase_detect as pd
         frame = pd.load_frame(p)
-        # 2026-11-15：把「礼装必须一致」开关一起写进参照。默认关 = 历史行为
-        # （礼装分只记录、不拦）；勾上后换个人/换张礼装都会被拒。
-        require_ce = bool(getattr(self, "supp_ce_cb", None)
-                          and self.supp_ce_cb.isChecked())
+        # 2026-12-29：唯一判定流程（名字横幅+头像+从者名条+礼装全部门控），
+        # 不再有按从者选/礼装开关双轨。
         ok, msg = BL.save_support_ref(frame, label="第%d行" % row, row=row,
-                                      quest_dir=self.quest_dir,
-                                      require_ce=require_ce)
+                                      quest_dir=self.quest_dir)
         self.log(msg if ok else "保存失败: %s" % msg)
-
-    def _sync_supp_ce_cb(self):
-        """切关时把「礼装必须一致」复选框同步成该关 support_ref.json 的现状。
-
-        用 `_supp_ce_sync` 守卫屏蔽 toggled，否则同步本身会触发一次写盘。
-        """
-        cb = getattr(self, "supp_ce_cb", None)
-        if cb is None:
-            return
-        want = BL.support_ref_require_ce(getattr(self, "quest_dir", None))
-        self._supp_ce_sync = True
-        try:
-            cb.setChecked(bool(want))
-            cb.setEnabled(want is not None or bool(self.quest_dir))
-        finally:
-            self._supp_ce_sync = False
-
-    def _on_supp_ce_toggled(self, on):
-        """「礼装必须一致」开关：**直接改写已落盘参照的标志位**，不动任何模板。
-
-        这样用户不用为了改一个布尔值再截一次图；参照里的礼装模板原样保留，
-        只是从"只记录"变成"参与判定"（或反过来）。
-        """
-        if getattr(self, "_supp_ce_sync", False):
-            return
-        if not getattr(self, "quest_dir", None):
-            self.log("礼装判定：%s（选关卡并保存参照后生效）"
-                     % ("开" if on else "关"))
-            return
-        ok, msg = BL.set_support_ref_require_ce(self.quest_dir, on)
-        self.log("礼装判定：%s（%s）" % ("开" if on else "关", msg))
 
     # ---------- 运行 ----------
     def on_run(self, live):

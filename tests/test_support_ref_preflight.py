@@ -10,7 +10,6 @@
 1. 关卡目录有参照 → 开战前检查通过，并打日志说明从哪载入的；
 2. 关卡目录没有参照 → 仍然拦下（fail-closed，绝不盲点第一行）。
 """
-
 # --- 素材夹具门禁：公开仓库不带游戏画面素材（见 docs/ASSETS.md），缺了就整体跳过 ---
 try:
     from _assets_guard import require_assets as _require_assets
@@ -29,8 +28,9 @@ sys.path.insert(0, os.path.join(ROOT, "gui"))
 sys.path.insert(0, os.path.join(ROOT, "runner"))
 
 import battle_loop as BL  # noqa: E402
+import phase_detect as PD  # noqa: E402
 
-QUEST = os.path.join(ROOT, "tests", "fixtures", "quests", "大空洞")
+FRAME = os.path.join(ROOT, "tests", "fixtures", "support_ref_live.png")
 
 
 class _Bare(object):
@@ -59,14 +59,15 @@ class TestSupportRefPreflight(unittest.TestCase):
         BL.clear_support_ref()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def _copy_ref(self):
-        src = os.path.join(QUEST, BL.SUPPORT_REF_JSON)
-        if not os.path.exists(src):
-            self.skipTest("仓库里没有%s（%s）" % (BL.SUPPORT_REF_JSON, QUEST))
-        shutil.copy2(src, os.path.join(self.tmp, BL.SUPPORT_REF_JSON))
+    def _write_ref(self):
+        """用真实帧生成一份符合唯一判定流程（v3）的参照再清空内存，模拟 GUI 重启。"""
+        ok, msg = BL.save_support_ref(PD.load_frame(FRAME), label="单测",
+                                      row=1, quest_dir=self.tmp)
+        self.assertTrue(ok, msg)
+        BL.clear_support_ref()
 
     def test_disk_ref_lets_preflight_pass(self):
-        self._copy_ref()
+        self._write_ref()
         case = _Bare(self.tmp)
         self.assertTrue(case.run(), "磁盘有参照却仍被拦")
         self.assertTrue(any("已从关卡目录载入" in m for m in case.logs),
@@ -76,8 +77,17 @@ class TestSupportRefPreflight(unittest.TestCase):
     def test_missing_ref_still_blocks(self):
         case = _Bare(self.tmp)
         self.assertFalse(case.run())
-        self.assertIn("未保存助战参照", case.bl.summary)
+        self.assertIn("尚未保存助战参照", case.bl.summary)
         self.assertIsNone(BL.get_support_ref())
+
+    def test_old_ref_on_disk_still_blocks_with_reason(self):
+        """磁盘上是不合规的旧参照 → 照样拦下，并写明原因。"""
+        with open(os.path.join(self.tmp, BL.SUPPORT_REF_JSON), "w",
+                  encoding="utf-8") as f:
+            f.write('{"version": 2, "mode": "name"}')
+        case = _Bare(self.tmp)
+        self.assertFalse(case.run())
+        self.assertIn("参照版本不符", case.bl.summary)
 
     def test_dry_run_is_not_blocked_by_missing_ref(self):
         """演练不注入点击、不走助战匹配，不该被参照拦。"""
@@ -88,7 +98,7 @@ class TestSupportRefPreflight(unittest.TestCase):
     def test_quest_dir_absent_does_not_crash(self):
         case = _Bare(None)
         self.assertFalse(case.run())
-        self.assertIn("未保存助战参照", case.bl.summary)
+        self.assertIn("还没有保存助战参照", case.bl.summary)
 
 
 if __name__ == "__main__":

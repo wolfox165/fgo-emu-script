@@ -16,7 +16,6 @@
 **关键约束：只点一次。** 点完还是地图就停（面板没展开 / 位置变了 / 换关后面板
 挪了位置），绝不循环点击——那是盲点。
 """
-
 # --- 素材夹具门禁：公开仓库不带游戏画面素材（见 docs/ASSETS.md），缺了就整体跳过 ---
 try:
     from _assets_guard import require_assets as _require_assets
@@ -89,7 +88,7 @@ class TestPreflightFromMap(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="emu_map_")
         img = PD.load_frame(SUPPORT_PNG)
         ok, msg = BL.save_support_ref(img, label="单测", row=1,
-                                      quest_dir=self.tmp, mode="servant")
+                                      quest_dir=self.tmp)
         self.assertTrue(ok, msg)
         self.assertTrue(BL.load_support_ref(self.tmp))
 

@@ -638,22 +638,31 @@ def migrate_config():
 
 
 #: 历史默认拖动坐标，用于判断"用户有没有自己改过"。每升一版要**往下串一位**：
-#: v4 = 330px（< v2.0.0）、v5 = 500px（v2.0.6）、v6 = 495px（2026-11-18 实测标定）。
+#: v4 = 330px（< v2.0.0）、v5 = 500px（v2.0.6）、v6 = 495px（2026-11-18 实测标定）、
+#: v7 = 247px（2026-12-29，两行改一行，D 级外推值）。
 _SCROLL_V4_DOWN = [1100, 610, 1100, 280]
 _SCROLL_V4_UP = [1100, 280, 1100, 610]
 _SCROLL_V5_DOWN = [1100, 780, 1100, 280]
 _SCROLL_V5_UP = [1100, 280, 1100, 780]
-_SCROLL_SCHEMA = 6
+_SCROLL_V6_DOWN = [1100, 780, 1100, 285]
+_SCROLL_V6_UP = [1100, 285, 1100, 780]
+_SCROLL_SCHEMA = 7
+
+#: v7 把单次滑动从两行改一行后，单轮遍历默认上限由 40 次提到 80 次
+#: （保持 v6 的 ~80 行覆盖范围）。HOME 里仍是旧默认值 40 就自动升级，
+#: 其他值（用户自定义）保留不动。
+_SCROLL_MAX_SCROLLS_OLD_DEFAULT = 40
 
 #: 能识别的"旧默认值"→ 判据是"坐标仍等于其中任何一组"，就认为没被用户改过。
 _SCROLL_OLD_SETS = (
     (_SCROLL_V4_DOWN, _SCROLL_V4_UP),
     (_SCROLL_V5_DOWN, _SCROLL_V5_UP),
+    (_SCROLL_V6_DOWN, _SCROLL_V6_UP),
 )
 
 
 def migrate_scroll_calibration():
-    """把助战滚动的**取值**升级到当前 schema（v6：500px → 495px），只做一次。
+    """把助战滚动的**取值**升级到当前 schema（v7：两行 495px → 一行 247px），只做一次。
 
     为什么需要单独一个函数：`migrate_config()` 的 `_merge_missing` 只补**缺失的键**，
     从不覆盖已有值——这对坐标类配置是对的（用户可能重新标定过），但 `support_scroll_down`
@@ -670,6 +679,11 @@ def migrate_scroll_calibration():
     推出来的，实测位移却是 505px（每步多 5px、误差累积，12 步 60px），把顶行推进
     页头 → 用户报"第一栏上面被遮住、第一栏和第三栏都无法识别"。495px 实测位移
     495~498px，8 步/20 步都不漂。
+
+    v7 的来历（2026-12-29 用户反馈）：一次滑两行时，若可见窗口不是正好三栏，
+    相邻两帧可能没有整行重叠 → 中间行跳过、错过正确助战。改为一次一行
+    （247px，D 级外推，无真机实测）；同时把旧默认 support_max_scrolls=40 升到
+    80（一行/次保持 ~80 行覆盖），用户自定义的坐标/上限值一律保留。
     """
     rel = "gui/keymap.json"
     src = os.path.join(BUNDLE, rel.replace("/", os.sep))
@@ -693,12 +707,14 @@ def migrate_scroll_calibration():
         have = 0
     down = list(cur.get("support_scroll_down") or [])
     up = list(cur.get("support_scroll_up") or [])
+    max_scrolls_old = (cur.get("support_max_scrolls")
+                       == _SCROLL_MAX_SCROLLS_OLD_DEFAULT)
     # ★不能只看 schema：`migrate_config()` 先跑，它会把包内的
     # `support_scroll_schema=5` 当成"缺失的新键"直接补进 HOME ——
     # 于是 schema 说"已升级"、坐标却还是 330px（2026-11-15 21:28 实测踩到）。
     # 真正的判据是**坐标本身**：还等于某个历史默认值 = 没升级过。
     still_old = any(down == d and up == u for d, u in _SCROLL_OLD_SETS)
-    if have >= _SCROLL_SCHEMA and not still_old:
+    if have >= _SCROLL_SCHEMA and not still_old and not max_scrolls_old:
         return False
     changed = []
     if still_old:
@@ -713,6 +729,11 @@ def migrate_scroll_calibration():
     elif down or up:
         log("滚动标定迁移：坐标不是旧默认值（down=%s / up=%s）→ 判定为用户自标定，"
             "保留不动" % (down, up))
+    if max_scrolls_old and new.get("support_max_scrolls"):
+        cur["support_max_scrolls"] = new["support_max_scrolls"]
+        changed.append("support_max_scrolls %s → %s"
+                       % (_SCROLL_MAX_SCROLLS_OLD_DEFAULT,
+                          cur["support_max_scrolls"]))
     if "support_scroll_ms" not in cur and new.get("support_scroll_ms"):
         cur["support_scroll_ms"] = new["support_scroll_ms"]
         changed.append("support_scroll_ms = %s" % cur["support_scroll_ms"])

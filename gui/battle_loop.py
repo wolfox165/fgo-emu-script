@@ -88,8 +88,9 @@ NAME_OFF_DY = (-25, 20)          # 名字条带相对行首 y0
 CE_DY = (-25, 220)               # 礼装图标区相对行首 y0
 TAP_DY = 80
 #: `_row_bands` 的行高门槛。★2026-11-18 由 140 降到 120（B 级真机实测）：
-#: 助战列表**页面停在网格相位上**时（下滑 495px = 整整两行，见 SUP_SCROLL_LEAD_PX），
-#: 屏幕最下面那条行带恒为 139~142px——正好骑在 140 的边界上抖，于是整行时有时无：
+#: 助战列表**页面停在网格相位上**时（v6 一次下滑 495px = 整整两行，见 SUP_SCROLL_LEAD_PX；
+#: v7 已改一次一行 247px，见下），屏幕最下面那条行带恒为 139~142px——正好骑在 140
+#: 的边界上抖，于是整行时有时无：
 #: `fixchk_495_20` 21 帧里丢 14 帧、`fixchk_495` 9 帧里丢 5 帧（用户报的"第三栏
 #: 无法识别"就是它）。降到 120 后两组各丢 0 帧，而 44 个 fixture 帧的
 #: `_is_support_screen` 判定（含 `_is_ap_dialog` / `_is_loot_page` 两道守门）
@@ -97,21 +98,25 @@ TAP_DY = 80
 ROW_MIN_H = 120
 #: 助战列表行距（相邻两行 y0 之差的实测值，恒定 250；行高 223~224）。
 #: 这是"行网格"的周期，用来在两处对齐——
-#:   ① 下滑距离（`support_scroll_down/up` 的**实际位移**必须 = 2×ROW_GAP，
-#:      见 `SUP_SCROLL_LEAD_PX` 与 keymap 的 `_support_v6_note`）；
+#:   ① 下滑距离（`support_scroll_down/up` 的**实际位移**必须 = 1×ROW_GAP（v7，一次一行），
+#:      见 `SUP_SCROLL_LEAD_PX` 与 keymap 的 `_support_v7_note`）；
 #:   ② 被顶边截断的首行反推真实 y0（`_grid_top_y0`）。
 ROW_GAP = 250
-#: 助战下拉"正好两行"所需的**拖动像素**（2026-11-18 B 级真机实测标定）。
-#: ★v5 之前 keymap 里写的是 500px（= 2×ROW_GAP），依据是"拖动像素 ≈ 位移"这个
-#:   从未验证过的假设；实测 `input swipe` 在 3000ms/500px 下位移是 **505px**
-#:   （12 步实测 −501~−508，均值 −505.0），即每步比两行多走 ~5px、**误差累积**：
-#:   8 步累计 40px、12 步累计 60px，首行真实 y0 从 245 漂到 185，被 `SUP_SCAN_TOP`
-#:   吃掉的部分越来越多 → 名字窗上半截落进页头 → 认不出（用户报的"第一栏被遮"）。
-#:   逐档标定（每轮先回顶再单步）：拖动 500→位移 503~508、495→495~498、
-#:   490→492、480→484、470→473 ⇒ 近 1:1、且恒有 +3~8px 的正偏差。
-#:   取 495px：8 步首行 y0 = 245,248,248,249,248,246,245,248（全"完整"），
-#:   20 步仍在 245~252 之间不漂。keymap 的 y 终点 = 780 − 495 = **285**。
-SUP_SCROLL_LEAD_PX = 495
+#: 助战下拉"正好一行"所需的**拖动像素**（v7：2026-12-29 由两行改一行）。
+#: ★ 为什么改（用户 2026-12-29 现场反馈"窗口不是正好三栏，有时会错过正确助战"）：
+#:   一次跨两行（~500px）时，如果实际可见的完整行少于 3 栏（窗口被页头/底栏
+#:   截掉一部分，或该页实际只露出 2 栏），相邻两帧可能没有整行重叠 → 中间行
+#:   整段跳过。一次一行（~250px）后，只要窗口 ≥ 2 行，相邻两帧至少重叠 1 行。
+#: ★ 拖动像素标定依据（v6，B 级真机实测，3000ms 下近 1:1 且恒有 +3~8px 正偏差）：
+#:   拖动 500→位移 503~508、495→495~498、490→492、480→484、470→473。
+#:   一行（ROW_GAP=250）按此线性外推取 **247px**（250 减去约 3px 正偏差）。
+#:   ⚠ 247 是**外推值（D 级）**：本次改动时没有真机连接，无法实测单行位移。
+#:   若真机实测有偏差，只需改 keymap 的 support_scroll_down/up（y 终点/起点保持互逆），
+#:   不必改代码；一次一行对 ±20% 的位移误差有冗余（见 `_drag_support_rail`）。
+#: ★ 时长仍走 keymap 的 `support_scroll_ms`（默认 3000）——换时长必须重新标定，
+#:   惯性窗口一改，1:1 这个关系就不成立了（v5 实测 2000/2400ms 均不连续）。
+#: keymap 的 y 终点 = 780 − 247 = **533**。
+SUP_SCROLL_LEAD_PX = 247
 #: 画面底部"固定覆盖条"的上边界（2026-11-18 B 级实测）：
 #: 相邻帧（内容位移 505px）逐行做同 y 差，y≤884 时差 12~20、y=886 差 5~10、
 #: **y≥888 恒为 0.00~0.1**，5 组帧全一致 ⇒ [888, 900) 是与列表内容无关的固定条
@@ -285,7 +290,7 @@ QUEST_PANEL_REGION = (830, 190, 1010, 340)
 QUEST_PANEL_TH = 0.85
 
 SUP_SCROLL_STOP_FRAC = 0.03        # 下拉一屏后帧变化 < 此值 = 列表到底
-SUP_MAX_SCROLLS = 40               # 单轮遍历最大下滑次数（异常保护）
+SUP_MAX_SCROLLS = 80               # 单轮遍历最大下滑次数（异常保护）；v7 一行/次，覆盖约 80 行
 SUP_MAX_REFRESH = 3                # 刷新重试轮数（用户要求：重复三次）
 # S2 收口（2026-11-07）：助战职阶页签。列表**默认停在某个职阶**，而计划需要的
 # 从者可能只在别的页签里（实测：默认弓阶，奥伯龙只在「混合职阶」x=815）。
@@ -424,11 +429,13 @@ AP_LIST_SCROLL = (1300, 600, 1300, 250)  # 列表滚动（keymap.loop.ap_list_sc
 AP_SCROLL_MAX = 3
 
 # 内存单参照（GUI 保存；进程生命周期内有效；B1 起可落盘到关卡目录）
+# 2026-12-29：唯一判定流程——名字横幅+头像+从者名条+礼装，无 mode/require_ce 双轨。
 _SUPPORT_REF = {"name": None, "strip": None, "portrait": None, "label": "",
                 "row": 1, "quest_dir": None,
-                # 2026-11-14：按属性选助战（见 SUP_SERVANT_* 注释）
-                "mode": "name", "servant": None, "servant_th": SUP_SERVANT_TH,
-                "require_ce": False, "ce_th": SUP_CE_TH, "kind": None, "ce": None}
+                "servant": None, "servant_th": SUP_SERVANT_TH,
+                "ce_th": SUP_CE_TH, "kind": None, "ce": None}
+# 最近一次 load_support_ref 失败的原因（空串=成功/尚无错误）
+_SUPPORT_REF_ERROR = ""
 # A5：参照由 GUI 线程保存、后台线程读取——用锁 + 快照避免读到半更新状态
 _SUPPORT_LOCK = threading.Lock()
 
@@ -737,50 +744,6 @@ def _servant_score(img, y0, tpl, span=SUP_SERVANT_SHIFT):
     return best
 
 
-def pick_servant_row(rows, servant_th=SUP_SERVANT_TH, ce_th=SUP_CE_TH,
-                     require_ce=False, min_h=SUP_ATTR_MIN_H):
-    """按属性挑一行（2026-11-14）：**不认好友名**，只认"同一个从者(+同一套礼装)"。
-
-    `rows` 每条需带 `i`(行号) / `y0` / `h`(行高) / `s`(从者名条分) / `ce_bad`。
-    返回 `(row | None, why)`；`why` 是给人看的一句话（进日志/失败摘要）。
-
-    为什么不能用立绘当主键：2026-09-21 标定过——同从者换灵基后立绘分会掉到
-    0.61，而异从者硬负样本能到 0.648，两者重叠，抬阈值会打掉真实正样本。
-    文字条没有这个问题（异从者上限 0.484）。
-    礼装默认**只作否决**（`require_ce=False` 时仍记 `ce_bad` 但不因此排除）：
-    好友把礼装满破/换一张，不影响这个从者能不能用；要"同一套配置"才传 True。
-    """
-    if not rows:
-        return None, "行带为空"
-    whole = [r for r in rows if int(r.get("h") or 0) >= min_h]
-    if not whole:
-        return None, ("没有完整行（最高 %d px < %d）"
-                      % (max(int(r.get("h") or 0) for r in rows), min_h))
-    ok = [r for r in whole if float(r.get("s") or 0.0) >= servant_th]
-    if not ok:
-        best = max(whole, key=lambda r: float(r.get("s") or 0.0))
-        return None, ("本页没有这个从者（最高 行%d=%.3f < %.2f）"
-                      % (best["i"], float(best.get("s") or 0.0), servant_th))
-    if require_ce:
-        ce_ok = [r for r in ok if not r.get("ce_bad")]
-        if not ce_ok:
-            return None, ("从者对上但礼装不符（行%s）→ 不点击"
-                          % "、".join(str(r["i"]) for r in ok))
-        ok = ce_ok
-    ok.sort(key=lambda r: float(r.get("s") or 0.0), reverse=True)
-    top = ok[0]
-    why = ("行%d 从者分=%.3f（候选 %d 行）"
-           % (top["i"], float(top.get("s") or 0.0), len(ok)))
-    if top.get("ce_bad"):
-        # ★ 2026-11-15：`ce_bad` 是 `[(槽号, 分数), ...]`，槽号从 1 起。
-        #   旧文案直接 % 出整个列表（`[(1, 0.332)]`），读起来像"1 号行 0.332 分"，
-        #   实际是"第 1 个礼装槽只拿到 0.332"。这里拆开写清楚。
-        why += "；礼装不符（%s）（require_ce=False → 仍可用）" % (
-            "、".join("槽%d=%.3f" % (int(si), float(sc))
-                      for si, sc in top["ce_bad"]),)
-    return top, why
-
-
 def _name_score(a, b, sx=None, sy=None):
     """名字窗比对（v4）：**二维位移搜索**下取最大掩码 CCOEFF 与最大掩码 IoU。
 
@@ -828,6 +791,9 @@ def _name_score(a, b, sx=None, sy=None):
 
 
 SUPPORT_REF_JSON = "support_ref.json"     # 关卡目录下的参照存档（B1，2026-09-21）
+# 2026-12-29：参照 schema 版本。v3 = 唯一判定流程（名字横幅+头像+从者名条+礼装
+# 全部 AND，无 mode/require_ce 双轨）。load_support_ref 拒绝非 v3 并给出重存提示。
+SUPPORT_REF_VERSION = 3
 
 
 def _ocr_confirm(name_crop, ref_name_crop):
@@ -856,26 +822,22 @@ def _png_b64(s):
     return arr
 
 
-def save_support_ref(img, label="", row=1, quest_dir=None, mode="name",
-                     require_ce=False):
-    """保存指定行（默认第 1 行）为助战参照。返回 (ok, msg)。
+def save_support_ref(img, label="", row=1, quest_dir=None):
+    """保存指定行（默认第 1 行）为助战参照，返回 (ok, msg)。
 
-    `require_ce`（2026-11-15 新增）：礼装是否**参与判定**。
-      · `False`（默认，历史行为）：礼装分只记录不拦，名字/从者对上就点。
-        `mode="servant"` 时尤其危险——它只认从者，换个人也中，礼装自然不同，
-        于是 `礼装=0.199` 这类分数会一直出现在日志里却没有任何后果。
-      · `True`：礼装也进 AND 门（`mode="servant"` 走 `pick_servant_row`，
-        名字模式本来**无条件**校验礼装）。只有"同一个人的同一套配置"才放行。
-    注意：这个值只在**存参照**时写入，`load_support_ref` 会读回来；旧参照没有该
-    字段时按 `False` 处理（零回归）。
+    2026-12-29 起**只有一套判定流程**（参照 schema v3）：名字横幅 + 头像 +
+    从者名条 + 礼装全部作为 AND 门，不再有 mode/require_ce 开关。
+      · 名字横幅（IoU≥0.82 且 CC≥0.86）：认「这位好友的名字横幅」。
+      · 从者名条（≥0.70）：同名不同从者会被拦（现场：同名好友挂杀狐/烟雾镜，
+        名字 IoU 1.000 直接过门）。
+      · 礼装（各槽 ≥0.85）：同一套配置才放行。
+      · 头像（≥0.30）：只作粗否决（标定不能抬高，见 SUP_PORT_MIN 注释）。
+    保存时四类模板缺一即拒绝（不落一份以后必然跑不通的参照）。
 
-    参照内容 = 名字窗（v4 主判据，IoU+CC 双门）+ 头像（粗否决门）+ 整行条（存档）。
-    B1（2026-09-21）两项改动：
-      · `row`：不再只能取"第一行"——用户可指定要借的那一行（GUI 侧对应「参照行」
-        控件）；行号越界给明确报错，绝不静默退化成第 1 行（那会点错人）。
-      · `quest_dir`：给了就把参照**落盘到该关卡目录**（`support_ref.json`，内嵌
-        PNG 的 base64），下次运行/换关后由 `load_support_ref` 自动载入。旧版参照
-        只在内存，"退出即清、换关即清"，用户每轮都要手动重存。
+    `row`：用户可指定要借的那一行（GUI 侧对应「参照行」控件）；行号越界给明确
+    报错，绝不静默退化成第 1 行（那会点错人）。
+    `quest_dir`：给了就落盘到该关卡目录（`support_ref.json`，内嵌 PNG 的
+    base64），下次运行/换关后由 `load_support_ref` 自动载入。
     """
     bl = BattleLoop.__new__(BattleLoop)
     bl.support_cfg = {}
@@ -903,34 +865,35 @@ def save_support_ref(img, label="", row=1, quest_dir=None, mode="name",
     portrait = _crop_box(img, y0, SUP_PORT_BOX.get(kind, SUP_PORT_BOX["normal"]))
     portrait = None if portrait is None else portrait.copy()
     ces = [None if c is None else c.copy() for c in _ce_crops(img, y0, kind)]
-    if name is not None:
-        name = name.copy()
-    # 2026-11-14：mode="servant" 额外存「从者名条」——这是跨好友认人的主键。
-    servant = None
-    if mode == "servant":
-        servant = _servant_strip_crop(img, y0)
-        servant = None if servant is None else servant.copy()
-        if servant is None:
-            return False, ("第 %d 行取不到从者名条（y0+%d..%d）——请确认列表已完全加载"
-                           % (row, SUP_SERVANT_DY[0], SUP_SERVANT_DY[1]))
+    name = name.copy()
+    servant = _servant_strip_crop(img, y0)
+    servant = None if servant is None else servant.copy()
+    # 四类模板缺一即拒绝（fail-closed：不落一份以后必然跑不通的参照）
+    if portrait is None:
+        return False, ("第 %d 行取不到头像模板（行的下半部不完整/被截断）——"
+                       "请把目标行滚到屏幕中部再保存" % row)
+    if servant is None:
+        return False, ("第 %d 行取不到从者名条（y0+%d..%d）——请确认列表已完全加载，"
+                       "并把目标行滚到屏幕中部再保存"
+                       % (row, SUP_SERVANT_DY[0], SUP_SERVANT_DY[1]))
+    if not any(c is not None for c in ces):
+        return False, ("第 %d 行取不到礼装模板（槽位被屏幕边缘截断）——"
+                       "请把目标行滚到屏幕中部再保存" % row)
     label = label or "第%d行" % row
-    require_ce = bool(require_ce)
     with _SUPPORT_LOCK:
         _SUPPORT_REF.update(name=name, strip=strip, portrait=portrait,
                             label=label, row=row, quest_dir=quest_dir,
-                            kind=kind, ce=ces, mode=mode, servant=servant,
-                            servant_th=SUP_SERVANT_TH, ce_th=SUP_CE_TH,
-                            require_ce=require_ce)
+                            kind=kind, ce=ces, servant=servant,
+                            servant_th=SUP_SERVANT_TH, ce_th=SUP_CE_TH)
     msg = "已保存助战参照[%s]" % label
     if quest_dir:
         try:
             p = _support_ref_path(quest_dir)
             os.makedirs(os.path.dirname(p), exist_ok=True)
             payload = {
-                # v2（2026-11-07）：按行类型存三块，并能存 1~3 张礼装。
-                # 礼装是**判定项**（AND）：好友换了礼装 = 不是我们验证过的那套，
-                # 宁可停下重选，也别拿变了的配置去跑 3 回合。
-                "version": 2,
+                # v3（2026-12-29）：唯一判定流程——名字横幅+头像+从者名条+礼装，
+                # 无 mode/require_ce 双轨。旧版（v2 及以前）由 load 拒绝并提示重存。
+                "version": SUPPORT_REF_VERSION,
                 "label": label,
                 "row": row,
                 "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -944,15 +907,9 @@ def save_support_ref(img, label="", row=1, quest_dir=None, mode="name",
                 "ce_th": SUP_CE_TH,
                 "ce_png": [_b64_png(c) if c is not None else None
                            for c in ces],
-                # 兼容旧读者（v1 字段）
-                "name_win": [SUP_NAME_STRIP_X[0], SUP_NAME_STRIP_X[1],
-                             SUP_NAME_STRIP_H],
-                # v3（2026-11-14）：按从者选。mode 缺省 = "name"（旧参照零回归）。
-                "mode": mode,
                 "servant_box": list(SUP_SERVANT_X) + list(SUP_SERVANT_DY),
                 "servant_th": SUP_SERVANT_TH,
-                "require_ce": require_ce,
-                "servant_png": _b64_png(servant) if servant is not None else None,
+                "servant_png": _b64_png(servant),
                 "name_png": _b64_png(name),
                 "portrait_png": _b64_png(portrait),
             }
@@ -972,93 +929,136 @@ def _support_ref_path(quest_dir):
     return os.path.join(quest_dir, SUPPORT_REF_JSON)
 
 
-def set_support_ref_require_ce(quest_dir, require_ce):
-    """改写**已落盘**参照的 `require_ce` 标志，不动任何模板。返回 (ok, msg)。
+def support_ref_error():
+    """最近一次 load_support_ref 失败的原因（空串=成功/尚无错误）。"""
+    return _SUPPORT_REF_ERROR
 
-    2026-11-15 新增：用户只想把"礼装是否参与判定"从关拨到开（或反过来）时，
-    没必要为此再截一次图重存参照——模板本身没变，变的是它算不算判据。
+
+def support_ref_problem(ref):
+    """检查一份内存参照是否符合当前唯一判定流程（v3）。
+
+    合规返回 ""，否则返回一句人读原因。语义与 `load_support_ref` 相同：
+    名字横幅+头像+从者名条+礼装缺一不可，行类型必须是 normal/grand。
     """
-    if not quest_dir:
-        return False, "没有关卡目录"
-    p = _support_ref_path(quest_dir)
-    if not os.path.exists(p):
-        return False, "本关还没有 support_ref.json（先点「保存参照行…」存一次）"
+    if not ref:
+        return "没有助战参照"
+    if ref.get("name") is None:
+        return "缺少名字横幅模板"
+    if ref.get("kind") not in SUP_NAME_BOX:
+        return "行类型缺失或非法（kind=%r）" % (ref.get("kind"),)
+    if ref.get("portrait") is None:
+        return "缺少头像模板"
+    if ref.get("servant") is None:
+        return "缺少从者名条模板（旧版参照）"
+    ce = ref.get("ce")
+    if not isinstance(ce, list) or not any(x is not None for x in ce):
+        return "缺少礼装模板（旧版参照或礼装为空）"
     try:
-        with open(p, "r", encoding="utf-8") as f:
-            d = json.load(f)
-        d["require_ce"] = bool(require_ce)
-        tmp = p + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, p)
-    except Exception as e:                           # noqa: BLE001
-        return False, "写入失败：%r" % (e,)
-    with _SUPPORT_LOCK:
-        qd = _SUPPORT_REF.get("quest_dir")
-        if qd and os.path.abspath(qd) == os.path.abspath(quest_dir):
-            _SUPPORT_REF["require_ce"] = bool(require_ce)
-    return True, "已写入 %s" % _display_path(p)
-
-
-def support_ref_require_ce(quest_dir):
-    """读已落盘参照的 `require_ce`；没有参照/读不出来返回 None。"""
-    if not quest_dir:
-        return None
-    p = _support_ref_path(quest_dir)
-    if not os.path.exists(p):
-        return None
-    try:
-        with open(p, "r", encoding="utf-8") as f:
-            return bool(json.load(f).get("require_ce"))
-    except Exception:                                # noqa: BLE001
-        return None
+        row = int(ref.get("row") or 0)
+    except (TypeError, ValueError):
+        row = 0
+    if row < 1:
+        return "参照行号非法（row=%r）" % (ref.get("row"),)
+    return ""
 
 
 def load_support_ref(quest_dir):
-    """从关卡目录载入参照（B1）。成功返回 True 并填充内存参照。
+    """从关卡目录载入参照（唯一判定流程，schema v3）。成功 True 并填充内存参照。
 
-    读的字段与 save_support_ref 对称；任何一步失败都返回 False（不抛），
-    由调用方决定"没有参照就停止"（铁律：绝不盲点）。
+    任何一步失败都返回 False（不抛），并把**具体原因**写进
+    `support_ref_error()`：旧版/缺模板/坏 JSON → 调用方中止并原样报出
+    （用户要求：参照不符合就中止并写明报错信息；绝不静默降级）。
     """
+    global _SUPPORT_REF_ERROR
+    _SUPPORT_REF_ERROR = ""
     if not quest_dir:
+        _SUPPORT_REF_ERROR = "没有关卡目录"
         return False
     p = _support_ref_path(quest_dir)
+    if not os.path.exists(p):
+        _SUPPORT_REF_ERROR = "本关还没有 support_ref.json（尚未保存助战参照）"
+        return False
     try:
-        if not os.path.exists(p):
-            return False
         with open(p, "r", encoding="utf-8") as f:
             d = json.load(f)
-        name = _png_b64(d["name_png"])
-        portrait = _png_b64(d["portrait_png"])
-        if name is None or portrait is None:
-            return False
-        kind = d.get("kind")                # v1 无此字段 → None（走旧窗口）
-        ces = None
-        if kind and isinstance(d.get("ce_png"), list):
-            ces = [_png_b64(x) if x else None for x in d["ce_png"]]
-        mode = d.get("mode") or "name"
+    except Exception as e:                           # noqa: BLE001
+        _SUPPORT_REF_ERROR = "support_ref.json 读取/解析失败：%r" % (e,)
+        return False
+    if not isinstance(d, dict):
+        _SUPPORT_REF_ERROR = "support_ref.json 内容不是对象"
+        return False
+    ver = d.get("version")
+    if ver != SUPPORT_REF_VERSION:
+        _SUPPORT_REF_ERROR = (
+            "参照版本不符（version=%r，当前唯一判定流程要求 version=%d；"
+            "旧版缺从者名条/礼装等判定项）→ 请在助战界面点「保存参照行…」重存"
+            % (ver, SUPPORT_REF_VERSION))
+        return False
+    problems = []
+    name = portrait = servant = ces = None
+    try:
+        name = _png_b64(d["name_png"]) if d.get("name_png") else None
+    except Exception:                                # noqa: BLE001
+        name = None
+    if name is None:
+        problems.append("名字横幅模板（name_png 缺失/损坏）")
+    try:
+        portrait = _png_b64(d["portrait_png"]) if d.get("portrait_png") else None
+    except Exception:                                # noqa: BLE001
+        portrait = None
+    if portrait is None:
+        problems.append("头像模板（portrait_png 缺失/损坏）")
+    try:
         servant = _png_b64(d["servant_png"]) if d.get("servant_png") else None
-        if mode == "servant" and servant is None:
-            return False                    # 声明了属性模式却没有模板 = 坏参照
+    except Exception:                                # noqa: BLE001
+        servant = None
+    if servant is None:
+        problems.append("从者名条模板（servant_png 缺失/损坏）")
+    raw_ce = d.get("ce_png")
+    if isinstance(raw_ce, list) and any(raw_ce):
+        ces = []
+        for x in raw_ce:
+            try:
+                ces.append(_png_b64(x) if x else None)
+            except Exception:                        # noqa: BLE001
+                ces.append(None)
+        if not any(c is not None for c in ces):
+            problems.append("礼装模板（ce_png 无法解码）")
+    else:
+        problems.append("礼装模板（ce_png 缺失/为空）")
+    kind = d.get("kind")
+    if kind not in SUP_NAME_BOX:
+        problems.append("行类型（kind=%r）" % (kind,))
+    try:
+        row = int(d.get("row") or 0)
+    except (TypeError, ValueError):
+        row = 0
+    if row < 1:
+        problems.append("参照行号（row=%r）" % (d.get("row"),))
+    if problems:
+        _SUPPORT_REF_ERROR = (
+            "参照不符合当前唯一判定流程（%s）→ 请在助战界面点「保存参照行…」重存"
+            % "；".join(problems))
+        return False
+    try:
         with _SUPPORT_LOCK:
             _SUPPORT_REF.update(name=name, strip=None, portrait=portrait,
                                 label=d.get("label") or "存档参照",
-                                row=int(d.get("row") or 1),
-                                quest_dir=quest_dir, kind=kind, ce=ces,
-                                mode=mode, servant=servant,
+                                row=row, quest_dir=quest_dir, kind=kind,
+                                ce=ces, servant=servant,
                                 servant_th=float(d.get("servant_th")
                                                  or SUP_SERVANT_TH),
-                                require_ce=bool(d.get("require_ce")),
                                 ce_th=float(d.get("ce_th") or SUP_CE_TH))
         return True
-    except Exception:                                # noqa: BLE001
+    except Exception as e:                           # noqa: BLE001
+        _SUPPORT_REF_ERROR = "载入参照失败：%r" % (e,)
         return False
 
 
 def get_support_ref():
     """返回内存参照快照（dict）或 None（加锁，避免与保存/清理并发读到半更新）。"""
     with _SUPPORT_LOCK:
-        if _SUPPORT_REF["name"] is None and _SUPPORT_REF.get("servant") is None:
+        if _SUPPORT_REF["name"] is None:
             return None
         return dict(_SUPPORT_REF)
 
@@ -1066,7 +1066,8 @@ def get_support_ref():
 def clear_support_ref():
     with _SUPPORT_LOCK:
         _SUPPORT_REF.update(name=None, strip=None, portrait=None, label="",
-                            row=1, quest_dir=None, mode="name", servant=None)
+                            row=1, quest_dir=None, servant=None,
+                            kind=None, ce=None)
 
 
 def load_keymap():
@@ -1622,53 +1623,6 @@ class BattleLoop:
         return self._match(img, QUEST_PANEL_REGION, QUEST_PANEL_TPL,
                            QUEST_PANEL_TH) >= QUEST_PANEL_TH
 
-    def _scan_by_servant(self, img, ref, rows):
-        """按属性逐行打分并挑一行（2026-11-14，`mode="servant"` 专用）。
-
-        返回形状与名字门一致：`(行号, y0, 命中分, 头像分, CC)`——第三位放从者分，
-        第五位放礼装最低分（没有礼装模板时给 None），让调用方的日志格式不必分叉。
-        """
-        tpl = ref.get("servant")
-        ce_th = float(ref.get("ce_th") or SUP_CE_TH)
-        want_ce = ref.get("ce") or []
-        for r in rows:
-            r["s"] = round(_servant_score(img, r["y0"], tpl), 3)
-            # 礼装 AND 判定复用老函数；只有从者已经对上的行才有意义，
-            # 但这里先全算，省得后面再切一次图。
-            if want_ce and r.get("kind"):
-                boxes = SUP_CE_BOX.get(r["kind"], [])
-                bad = []
-                for si, want in enumerate(want_ce):
-                    if want is None:
-                        continue
-                    box = boxes[si] if si < len(boxes) else None
-                    # ★ 2026-11-15：走"按可见部分比"的共用实现 —— 底部行被屏幕
-                    #   截断时，旧路径会拿完整模板去比加边窗口，`_crop_box` 静默
-                    #   截断后 `big.shape[0] < want.shape[0]` → 返回 0.0 → 误判
-                    #   "礼装不符" → 把正确的人拒掉。名字模式已修，这里同步。
-                    sc, used = _ce_score_visible(img, r["y0"], box, want)
-                    if not used:
-                        continue
-                    sc = sc or 0.0
-                    if sc < ce_th:
-                        bad.append((si + 1, round(sc, 3)))
-                r["ce_bad"] = bad
-        top, why = pick_servant_row(
-            rows, servant_th=float(ref.get("servant_th") or SUP_SERVANT_TH),
-            ce_th=ce_th, require_ce=bool(ref.get("require_ce")))
-        self._log("按从者选助战：%s" % why)
-        if top is None:
-            self._log("本页无匹配从者：行=%s"
-                      % [(r["i"], r.get("s"), r.get("h")) for r in rows])
-            return None
-        ce_min = None
-        if top.get("ce"):
-            vals = [v for v in top["ce"] if v is not None]
-            ce_min = min(vals) if vals else None
-        self._servant_match = top          # 供 _dump_support_match 之外的场景查
-        return top["i"], top["y0"], float(top.get("s") or 0.0), \
-            float(top.get("port") or 0.0), ce_min
-
     def _scan_support_page(self, img, ref):
         """当前可见页逐行比对参照（v4，2026-09-21：修「匹配上了却点错人」）。
 
@@ -1691,6 +1645,21 @@ class BattleLoop:
           正：self-0902 1.000/1.000、self-0908 1.000/1.000、跨样式硬正样本 0.915/0.951
           负：刷新异列表 ≤0.489/0.496、换页 0908 ≤0.279/0.225、现场误点 ≤0.548/0.602
         返回 (行号1..N, y0, 命中分数, 头像分) 或 None。"""
+        self._last_support_top = None
+        ref_kind = (ref or {}).get("kind")
+        if ref_kind not in SUP_NAME_BOX or ref.get("name") is None \
+                or ref.get("portrait") is None or ref.get("ce") is None:
+            self._log("助战参照不符合唯一判定流程（缺名字/头像/礼装模板或行类型）"
+                      "→ 不扫描，请点「保存参照行…」重存")
+            return None
+        if ref.get("servant") is None:
+            self._log("助战参照不符合唯一判定流程（缺从者名条模板）"
+                      "→ 不扫描，请点「保存参照行…」重存")
+            return None
+        if not any(c is not None for c in ref.get("ce") or []):
+            self._log("助战参照不符合唯一判定流程（礼装模板为空）"
+                      "→ 不扫描，请点「保存参照行…」重存")
+            return None
         bands = self._row_bands(img)
         if not bands:
             self._log("行带为空（当前画面疑似非助战列表）")
@@ -1702,8 +1671,7 @@ class BattleLoop:
         if fix and fix[0][0] != bands[0][0]:
             self._log("顶行行带被截断（行带 y0=%d）→ 按行距 %d 反推真实 y0=%d"
                       % (bands[0][0], ROW_GAP, fix[0][0]))
-        ref_kind = ref.get("kind")          # v1 参照无 kind → 走旧窗口（零回归）
-        ref_ce = ref.get("ce") if ref_kind else None
+        ref_ce = ref.get("ce")
         ce_th = float(ref.get("ce_th") or SUP_CE_TH)
         rows = []
         for i, ((_by0, _by1), (y0, y1)) in enumerate(zip(bands, fix), 1):
@@ -1712,7 +1680,7 @@ class BattleLoop:
             # 礼装槽、行高与最终点击位都跟着它走，行带原值只留在日志里。
             if y1 - y0 < 100:
                 continue                    # 半截行忽略
-            kind = _row_kind(img, y0, y1) if ref_kind else None
+            kind = _row_kind(img, y0, y1)
             # 名字窗顶部被页头盖住的行数（0 = 整窗可见；只有首行可能非零）。
             cut = _name_head_cut(img, y0, kind)
             name_ref = ref["name"]
@@ -1720,7 +1688,7 @@ class BattleLoop:
                 # 参照侧必须同步切掉同样行数——`_name_score` 只比两图共有部分，
                 # 只切一边等于拿"半截名字"去配"整名字"，分数反而更低。
                 name_ref = name_ref[cut:]
-            if ref_kind and kind != ref_kind:
+            if kind != ref_kind:
                 # ★2026-11-18：不再一遇到 kind 不同就跳过。
                 # `_row_kind` 只在 (270,4,395,50) 那个固定小窗里匹配礼装标签，
                 # 实测同一物理行会 normal/grand 乱跳（命中 0.88~0.99、落空
@@ -1749,34 +1717,25 @@ class BattleLoop:
             if name_c is None:
                 continue
             sc_cc, sc_n = _name_score(name_c, name_ref)
-            if kind:
-                port = _crop_box(img, y0, SUP_PORT_BOX.get(kind,
-                                                           SUP_PORT_BOX["normal"]))
-                sc_p = _tpl_score(port, ref["portrait"]) if port is not None else 0.0
-            else:
-                ph = min(SUP_PORT_DY[1], img.shape[0] - y0)
-                if ph > 20:
-                    port = img[y0:y0 + ph, SUP_PORT_X[0]:SUP_PORT_X[1]]
-                    sc_p = _tpl_score(port, ref["portrait"][:ph])
-                else:
-                    sc_p = 0.0
+            port = _crop_box(img, y0, SUP_PORT_BOX.get(kind,
+                                                       SUP_PORT_BOX["normal"]))
+            sc_p = _tpl_score(port, ref["portrait"]) if port is not None else 0.0
             # 礼装 AND：参照里存了几张就比几张（空槽不参与）；任一不符 → 行作废
             # ★ 2026-11-15：改用共用的 `_ce_score_visible` —— 底部行被截断时按
             #   可见部分比（细节见该函数 docstring），两条选助战路径口径必须一致，
             #   否则"按名字选"能用、"按从者选"被同一个 bug 咬。
             sc_ce, ce_bad = [], []
-            if kind and ref_ce:
-                boxes = SUP_CE_BOX.get(kind, [])
-                for si, want in enumerate(ref_ce):
-                    box = boxes[si] if si < len(boxes) else None
-                    sc, used = _ce_score_visible(img, y0, box, want)
-                    if not used:
-                        sc_ce.append(None)
-                        continue
-                    sc = round(sc or 0.0, 3)
-                    sc_ce.append(sc)
-                    if sc < ce_th:
-                        ce_bad.append((si + 1, sc))
+            boxes = SUP_CE_BOX.get(kind, [])
+            for si, want in enumerate(ref_ce):
+                box = boxes[si] if si < len(boxes) else None
+                sc, used = _ce_score_visible(img, y0, box, want)
+                if not used:
+                    sc_ce.append(None)
+                    continue
+                sc = round(sc or 0.0, 3)
+                sc_ce.append(sc)
+                if sc < ce_th:
+                    ce_bad.append((si + 1, sc))
             rows.append({"i": i, "y0": y0, "h": y1 - y0,
                          "iou": sc_n, "cc": sc_cc,
                          "port": sc_p, "kind": kind, "ce": sc_ce,
@@ -1784,11 +1743,6 @@ class BattleLoop:
         if not rows:
             self._log("行带 %s 但未检测到名字横幅（页面异常？）" % (bands,))
             return None
-        # ★2026-11-14：按属性选助战（mode="servant"）——不认好友名，只认从者。
-        # 旧参照（无 mode 字段）一律走下面的名字门，零回归。
-        if ((ref or {}).get("mode") == "servant"
-                and ref.get("servant") is not None):
-            return self._scan_by_servant(img, ref, rows)
         # 头像粗否决门：剔除"完全不是同一张立绘"的行（详见 SUP_PORT_MIN 注释）
         gated = [r for r in rows if r["port"] >= SUP_PORT_MIN]
         if not gated:
@@ -1814,7 +1768,7 @@ class BattleLoop:
             if r.get("ce_bad"):
                 self._ce_reject_hint = ("行%d 礼装不符（%s < %.2f）→ 视为不同配置；"
                                        "若确认是同一套（例如好友刚把礼装满破），"
-                                       "请在该关助战界面点一次「保存第一行」重存参照；"
+                                       "请在该关助战界面点一次「保存参照行」重存参照；"
                                        "否则换一个助战"
                                        % (r["i"], "、".join("#%d=%.3f" % (n, s2)
                                                            for n, s2 in r["ce_bad"]),
@@ -1822,10 +1776,28 @@ class BattleLoop:
                 self._log(self._ce_reject_hint)
         if name_ok and not [r for r in name_ok if not r.get("ce_bad")]:
             self.summary = ("名字已对上但礼装不符 → 不点击（要的是同一套配置）。"
-                            "确认配置没变就重存参照（保存第一行）")
+                            "确认配置没变就重存参照（保存参照行）")
             self._log("名字已对上、但礼装全不过 → 不点击（要换的是「那一套」）")
             return None
         rows = ce_ok or rows
+        # 从者名条 AND 门（唯一判定流程必选）。现场（12-29 09:38）：好友名
+        # 「饿时知道吃饭」在列表里出现两次——一次挂杀狐（参照）、一次挂烟雾镜，
+        # 名字 IoU/CC 过门、头像 0.325 擦过 0.30 粗门 → 误点成烟雾镜。头像门按
+        # 标定不能抬高（SUP_PORT_MIN：硬负 0.648 > 硬正 0.610），能区分同名不同
+        # 从者的只有「从者 XXX」文字条（同从者 0.862~0.954 / 异从者 ≤0.484，
+        # SUP_SERVANT_TH=0.70）。放在礼装提示之后：不吞掉"礼装不符"的可操作提示。
+        want_s = float(ref.get("servant_th") or SUP_SERVANT_TH)
+        for r in rows:
+            r["s"] = round(_servant_score(img, r["y0"], ref["servant"]), 3)
+        srv_ok = [r for r in rows if r["s"] >= want_s]
+        if not srv_ok:
+            _best_s = max(rows, key=lambda r: r["s"])
+            self._log("本页未匹配：从者名条均 < %.2f（最高 行%d=%.3f；"
+                      "同名不同从者会被拦住；若好友确实换了从者，"
+                      "重存参照即可更新模板）"
+                      % (want_s, _best_s["i"], _best_s["s"]))
+            return None
+        rows = srv_ok
         rows.sort(key=lambda r: r["iou"], reverse=True)
         top, second = rows[0], (rows[1] if len(rows) > 1 else None)
         _m2 = ("%.2f/%.2f" % (second["iou"], second["cc"])) if second is not None \
@@ -1854,6 +1826,7 @@ class BattleLoop:
                           "（support_ocr=on；如频繁误拒请关闭该开关）" % top["i"])
                 return None
             # 第 5 项 = CC（供命中日志同时打印两个分数：用户报障时唯一可查线索）
+            self._last_support_top = top
             return top["i"], top["y0"], top["iou"], top["port"], top["cc"]
         self._log("本页未匹配：行带=%s 最高=%d行(IoU %.2f/CC %.2f，次高 "
                   "IoU/CC %s，头像 %.2f)；门槛 IoU≥%.2f 且 CC≥%.2f，"
@@ -1910,33 +1883,29 @@ class BattleLoop:
                 pass
 
     def _drag_support_rail(self, down=True):
-        """把助战列表向下/向上滚动**两行**（2026-11-15 改）。
+        """把助战列表向下/向上滚动**一行**（v7：2026-12-29 由两行改回一行）。
 
-        为什么是两行而不是"一行"：行距恒为 ROW_GAP(250)，用户 2026-11-15 现场
-        指出的问题正是"下拉长度超过两个名字栏的宽度，某一栏被半遮挡导致无法
-        判断、上次的助战被划过去了"。实测（同一页面连滑 8 步，用"上一帧每行
-        名字条在下一帧找对应、CC≥0.80 算同一行"统计重叠行数）：
-          · 旧值 330px / 300ms → 每步重叠 **0 行**，即一次跨 2 行以上，
-            中间那行整段被跳过（这正是"目标行明明在列表里却没扫到"的机制）；
-          · 500px / 3000ms → 前 6 步**重叠 1 行**（正好跨 2 行、每页留 1 行
-            搭桥），位移实测 501~510px = 2.01~2.04 行；
-          · 同 500px 但 MS=2000/2400 → 不连续（多数步重叠 0 行）。
-        ★拖动像素数**是可以标定的**——v5 那句"不可控"只在旧的 330px/300ms 快拖
-        下成立（同一组坐标快拖 461px / 慢拖 94px：惯性没走完位移就交给系统估算）。
-        2026-11-18 在 **3000ms 固定时长**下逐档实测，位移与拖动量近 1:1 且稳定：
-        拖动 500→503~508、495→495~498、490→492、480→484、470→473（恒有
-        +3~8px 的正偏差）。所以两行的正确拖动量是 `SUP_SCROLL_LEAD_PX`(495)，
-        不是 2×ROW_GAP(500)：500 会让每步多走 ~5px，12 步累积 60px，把顶行
-        推进页头（用户 2026-11-18 报障"第一栏上面被遮住"就是这么来的）。
-        时长仍走 keymap 的 `support_scroll_ms`（默认 3000）——换时长必须重新标定，
-        惯性窗口一改，1:1 这个关系就不成立了。
+        为什么改回一行（用户 2026-12-29 现场反馈）：一次跨两行（~500px）时，
+        如果实际可见的完整行不是正好三栏（窗口被页头/底栏截掉一部分，或该页
+        只露出 2 栏），相邻两帧可能没有整行重叠，中间整行就被跳过——"有时错过
+        正确的助战"。行距恒为 ROW_GAP(250)，一次一行（~250px）后，只要窗口
+        ≥ 2 行，相邻两帧至少重叠 1 行，不会整行跳过。
+
+        历史标定（B 级真机实测，2026-11-18，3000ms 固定时长）：位移与拖动量
+        近 1:1，且恒有 +3~8px 正偏差：拖动 500→503~508、495→495~498、
+        490→492、480→484、470→473；快拖 330px/300ms 因惯性位移不可控（曾
+        461px）。v7 的 `SUP_SCROLL_LEAD_PX`(247) 是由这份曲线线性外推的行位移
+        （**D 级，改动时无真机连接未实测**）；时长仍走 keymap 的
+        `support_scroll_ms`（默认 3000），换时长必须重新标定。位移若偏 ±20%
+        （约 200~300px），一行/次仍有至少 1 行重叠，不会漏整行；偏差过大时只
+        改 keymap 的 support_scroll_down/up（y 终点/起点互逆）即可。
         """
         km = self.km.get("loop", {})
         _lead = SUP_SCROLL_LEAD_PX
         pts = km.get("support_scroll_down" if down
                      else "support_scroll_up",
                      [1100, 780, 1100, 780 - _lead] if down
-                     else [1100, 280, 1100, 280 + _lead])
+                     else [1100, 780 - _lead, 1100, 780])
         try:
             ms = int(km.get("support_scroll_ms", 3000))
         except (TypeError, ValueError):
@@ -1946,7 +1915,7 @@ class BattleLoop:
                       % ("下滑" if down else "上滑", pts, ms))
             return
         self.adb.swipe(pts[0], pts[1], pts[2], pts[3], ms)
-        self._log("列表%s两行（拖动 %dpx / %dms）"
+        self._log("列表%s一行（拖动 %dpx / %dms）"
                   % ("下滑" if down else "上滑",
                      abs(int(pts[3]) - int(pts[1])), ms))
         self._sleep(1.5)
@@ -2093,15 +2062,14 @@ class BattleLoop:
         idx, y0, sc_n, sc_p = hit[0], hit[1], hit[2], hit[3]
         sc_cc = hit[4] if len(hit) > 4 else 0.0
         tx, ty = TAP_X, y0 + TAP_DY
-        if (ref or {}).get("mode") == "servant":
-            # 属性模式第 3 位是从者分、第 5 位是礼装最低分（可能为 None）
-            self._log("助战匹配（按从者）：行%d(y=%d) 从者分=%.3f 头像=%.3f"
-                      " 礼装=%s → 点击(%d,%d)"
-                      % (idx, y0, sc_n, sc_p,
-                         "无" if sc_cc is None else "%.3f" % sc_cc, tx, ty))
-        else:
-            self._log("助战匹配：行%d(y=%d) 名字IoU=%.3f 名字CC=%.3f 头像=%.3f"
-                      " → 点击(%d,%d)" % (idx, y0, sc_n, sc_cc, sc_p, tx, ty))
+        top = getattr(self, "_last_support_top", None) or {}
+        s_txt = (" 从者=%.3f" % float(top.get("s") or 0.0)) if top else ""
+        ce_vals = [v for v in (top.get("ce") or []) if v is not None]
+        ce_txt = (" 礼装=%s" % ("无" if not ce_vals else "%.3f" % min(ce_vals))
+                  ) if top else ""
+        self._log("助战匹配：行%d(y=%d) 名字IoU=%.3f 名字CC=%.3f 头像=%.3f%s%s"
+                  " → 点击(%d,%d)" % (idx, y0, sc_n, sc_cc, sc_p, s_txt, ce_txt,
+                                     tx, ty))
         self._dump_support_match(img, ref, y0, idx)
         self._tap(tx, ty, "助战行%d" % idx)
         self._sleep(4.0)
@@ -2128,7 +2096,18 @@ class BattleLoop:
                           % (ref.get("label") or "?",
                              _display_path(_qdir)))
         if ref is None:
-            self._log("未保存助战参照：请先在 GUI 点「保存第一行(参照)」→ 停止")
+            why = support_ref_error() if _qdir else ""
+            self.summary = (
+                "未保存/不合规助战参照 → 不选助战：%s"
+                % (why or "尚未保存助战参照（请先在助战界面点「保存参照行…」）"))
+            self._log(self.summary + " → 停止")
+            return False
+        _prob = support_ref_problem(ref)
+        if _prob:
+            self.summary = (
+                "助战参照不符合当前唯一判定流程 → 不选助战：%s（请在助战界面"
+                "点「保存参照行…」重存）" % _prob)
+            self._log(self.summary + " → 停止")
             return False
         img = self._snap("_support_check.png")
         if img is None:
@@ -2807,21 +2786,29 @@ class BattleLoop:
         # 兜底载入只写在 `_support_select` 里，根本没机会执行。B1（2026-09-21）
         # 的目的正是"存过一次就不用再存"，被这个前置检查整段抵消。
         # 现在与 `_support_select` 同一口径：内存没有就按关卡目录载入一次。
-        if self.live and get_support_ref() is None:
+        if self.live:
+            ref0 = get_support_ref()
             _qdir = getattr(self, "quest_dir", None)
-            loaded = False
-            if _qdir and load_support_ref(_qdir):
+            if ref0 is None and _qdir and load_support_ref(_qdir):
                 ref0 = get_support_ref()
-                loaded = ref0 is not None
-                if loaded:
+                if ref0 is not None:
                     self._log("开始前检查：助战参照已从关卡目录载入[%s]（%s）"
                               % (ref0.get("label") or "?",
                                  _display_path(_qdir)))
-            if not loaded:
+            if ref0 is None:
+                why = support_ref_error() if _qdir else ""
                 self.summary = (
-                    "开始前检查：未保存助战参照（「保存第一行」）→ 不执行。"
-                    "请先在助战选择界面把目标好友滚到第一行，点击『保存第一行"
-                    "(参照)』（存过就会落到关卡目录，之后不必重存）。")
+                    "开始前检查：%s → 不执行。请先在助战选择界面点"
+                    "『保存参照行…』（存过就会落到关卡目录，之后不必重存）。"
+                    % (why or "还没有保存助战参照"))
+                self._log(self.summary)
+                return False
+            _prob = support_ref_problem(ref0)
+            if _prob:
+                self.summary = (
+                    "开始前检查：助战参照不符合当前唯一判定流程（%s）→ 不执行。"
+                    "请在助战选择界面点『保存参照行…』重存最新参照。"
+                    % _prob)
                 self._log(self.summary)
                 return False
         # S2-B6：画面库自检（与 plan_runner 同一套闸门）。缺必需模板时识别会
@@ -2937,9 +2924,9 @@ class BattleLoop:
                 self._log(self.summary)
                 return False
             if get_support_ref() is None:
-                self.summary = ("开始前检查：当前为助战选择界面但未保存助战参照；"
-                                "请先在 GUI 点「保存第一行(参照)」（把目标好友滚到"
-                                "第一行），或手动进入战斗后再开始")
+                self.summary = ("开始前检查：当前为助战选择界面但还没有可用的助战参照；"
+                                "请先在 GUI 点「保存参照行…」（把目标好友所在行"
+                                "完整露出来再保存），或手动进入战斗后再开始")
                 self._log(self.summary)
                 return False
             self._log("开始前检查：助战选择界面 → 自动 选助战→开始任务")
@@ -2951,7 +2938,7 @@ class BattleLoop:
             return self._await_battle_enter()
         self.summary = ("开始前检查：当前画面=%s（非战斗/助战界面）。"
                         "请先进入战斗（command/选卡界面）再开始；实跑在助战选择"
-                        "界面可自动选助战+开始任务（需先保存第一行参照）" % ph)
+                        "界面可自动选助战+开始任务（需先保存助战参照）" % ph)
         self._log(self.summary)
         return False
 

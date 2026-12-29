@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""打包态「改值」配置迁移：助战滚动坐标 330px → 500px 只能靠这一支迁移送达。
+"""打包态「改值」配置迁移：助战滚动坐标的取值变化只能靠这一支迁移送达。
 
 为什么需要这条测试（2026-11-15 发现的真空档）：
     `entry.migrate_config()` 的 `_merge_missing` 只补**缺失的键**，绝不覆盖已有值。
@@ -8,8 +8,10 @@
     于是 HOME 侧永远停在 330px；而同版本又把 swipe 时长写成 3000ms，
     两者组合（慢拖 330px）几乎不滚动 —— 打包态比修之前更糟，且**日志一切正常**。
 
-    `migrate_scroll_calibration()` 就是补这个洞；这里钉死它的三条行为：
-    没改过 → 换成新值；改过 → 保留不动；已经是 v5 → 不碰文件。
+    `migrate_scroll_calibration()` 就是补这个洞；这里钉死它的行为：
+    没改过 → 换成新值；改过 → 保留不动；已经是当前 schema → 不碰文件。
+    v7（2026-12-29）一次两行改一行后，旧默认 support_max_scrolls=40 要升到 80，
+    自定义值保留。
 """
 import io
 import json
@@ -28,10 +30,13 @@ if os.path.join(ROOT, "package") not in sys.path:
 
 import entry  # noqa: E402
 
-#: 当前（v6，2026-11-18）包内默认值：拖动 495px。
-NEW_DOWN = [1100, 780, 1100, 285]
-NEW_UP = [1100, 285, 1100, 780]
-#: v5 默认值（拖动 500px）——现在也算"旧值"，必须能被 v6 覆盖。
+#: 当前（v7，2026-12-29）包内默认值：一次一行，拖动 247px。
+NEW_DOWN = [1100, 780, 1100, 533]
+NEW_UP = [1100, 533, 1100, 780]
+#: v6 默认值（一次两行，拖动 495px）——现在也算"旧值"，必须能被 v7 覆盖。
+V6_DOWN = [1100, 780, 1100, 285]
+V6_UP = [1100, 285, 1100, 780]
+#: v5 默认值（拖动 500px）。
 V5_DOWN = [1100, 780, 1100, 280]
 V5_UP = [1100, 280, 1100, 780]
 #: v4 默认值（拖动 330px，< v2.0.0）。
@@ -77,7 +82,8 @@ class _Sandbox(object):
             "support_scroll_down": list(NEW_DOWN),
             "support_scroll_up": list(NEW_UP),
             "support_scroll_ms": 3000,
-            "support_scroll_schema": 6,
+            "support_scroll_schema": 7,
+            "support_max_scrolls": 80,
         }
         _write_json(os.path.join(self.bundle, "gui", "keymap.json"),
                     {"loop": dict(bundle_loop)})
@@ -97,7 +103,7 @@ class TestMigrateScrollCalibration(_Sandbox, unittest.TestCase):
         loop = _read_json(self._home_path())["loop"]
         self.assertEqual(loop["support_scroll_down"], NEW_DOWN)
         self.assertEqual(loop["support_scroll_up"], NEW_UP)
-        self.assertEqual(loop["support_scroll_schema"], 6)
+        self.assertEqual(loop["support_scroll_schema"], 7)
 
     def test_v5_default_coords_are_replaced(self):
         """v5 的 500px 也要被升级掉（2026-11-18 的 bug 就出在 500px 上）。
@@ -114,7 +120,25 @@ class TestMigrateScrollCalibration(_Sandbox, unittest.TestCase):
         loop = _read_json(self._home_path())["loop"]
         self.assertEqual(loop["support_scroll_down"], NEW_DOWN)
         self.assertEqual(loop["support_scroll_up"], NEW_UP)
-        self.assertEqual(loop["support_scroll_schema"], 6)
+        self.assertEqual(loop["support_scroll_schema"], 7)
+
+    def test_v6_default_coords_are_replaced(self):
+        """v6 的 495px（一次两行）→ v7 的 247px（一次一行）。
+
+        2026-12-29 用户反馈「窗口不是正好三栏时一次滑两栏会错过正确助战」；
+        装了 v2.1.10 的 HOME 里正是 v6 坐标，必须被迁移覆盖。
+        """
+        self._seed({"support_scroll_down": list(V6_DOWN),
+                    "support_scroll_up": list(V6_UP),
+                    "support_scroll_ms": 3000,
+                    "support_scroll_schema": 6,
+                    "support_max_scrolls": 40})
+        self.assertTrue(entry.migrate_scroll_calibration())
+        loop = _read_json(self._home_path())["loop"]
+        self.assertEqual(loop["support_scroll_down"], NEW_DOWN)
+        self.assertEqual(loop["support_scroll_up"], NEW_UP)
+        self.assertEqual(loop["support_scroll_schema"], 7)
+        self.assertEqual(loop.get("support_max_scrolls"), 80)
 
     def test_ms_is_added_when_missing(self):
         self._seed({"support_scroll_down": list(OLD_DOWN),
@@ -133,17 +157,39 @@ class TestMigrateScrollCalibration(_Sandbox, unittest.TestCase):
         self.assertEqual(loop["support_scroll_down"], custom_down,
                          "用户自标定的坐标被覆盖了")
         self.assertEqual(loop["support_scroll_up"], custom_up)
-        self.assertEqual(loop["support_scroll_schema"], 6,
+        self.assertEqual(loop["support_scroll_schema"], 7,
                          "即使保留坐标，也必须写入 schema 免得每次启动都重跑")
 
-    def test_schema_added_by_merge_does_not_fake_a_migration(self):
-        """`migrate_config()` 先跑会把 schema=5 直接补进去（它就是"新键"），
-        于是 schema 说已升级、坐标却还是 330px —— 2026-11-15 21:28 实测踩到。
-        判据必须是坐标本身，不能只看 schema。"""
-        self._seed({"support_scroll_down": list(OLD_DOWN),
-                    "support_scroll_up": list(OLD_UP),
+    def test_custom_max_scrolls_is_kept(self):
+        """非旧默认值（不是 40）的上限属于用户自定义，必须保留。"""
+        self._seed({"support_scroll_down": list(V6_DOWN),
+                    "support_scroll_up": list(V6_UP),
                     "support_scroll_ms": 3000,
-                    "support_scroll_schema": 6})   # 被 merge 假填的 schema
+                    "support_scroll_schema": 6,
+                    "support_max_scrolls": 60})
+        self.assertTrue(entry.migrate_scroll_calibration())
+        loop = _read_json(self._home_path())["loop"]
+        self.assertEqual(loop.get("support_max_scrolls"), 60)
+
+    def test_old_default_max_scrolls_bumped_even_when_coords_new(self):
+        """坐标已是 v7 但上限停在旧默认 40（例如用户手动改过）→ 也要升到 80。"""
+        self._seed({"support_scroll_down": list(NEW_DOWN),
+                    "support_scroll_up": list(NEW_UP),
+                    "support_scroll_ms": 3000,
+                    "support_scroll_schema": 7,
+                    "support_max_scrolls": 40})
+        self.assertTrue(entry.migrate_scroll_calibration())
+        loop = _read_json(self._home_path())["loop"]
+        self.assertEqual(loop.get("support_max_scrolls"), 80)
+
+    def test_schema_added_by_merge_does_not_fake_a_migration(self):
+        """`migrate_config()` 先跑会把新 schema 直接补进去（它就是"新键"），
+        于是 schema 说已升级、坐标却还是旧默认 —— 2026-11-15 21:28 实测踩到。
+        判据必须是坐标本身，不能只看 schema。"""
+        self._seed({"support_scroll_down": list(V6_DOWN),
+                    "support_scroll_up": list(V6_UP),
+                    "support_scroll_ms": 3000,
+                    "support_scroll_schema": 7})   # 被 merge 假填的 schema
         self.assertTrue(entry.migrate_scroll_calibration())
         loop = _read_json(self._home_path())["loop"]
         self.assertEqual(loop["support_scroll_down"], NEW_DOWN)
@@ -153,11 +199,12 @@ class TestMigrateScrollCalibration(_Sandbox, unittest.TestCase):
         self._seed({"support_scroll_down": list(NEW_DOWN),
                     "support_scroll_up": list(NEW_UP),
                     "support_scroll_ms": 3000,
-                    "support_scroll_schema": 6})
+                    "support_scroll_schema": 7,
+                    "support_max_scrolls": 80})
         before = os.stat(self._home_path()).st_mtime_ns
         self.assertFalse(entry.migrate_scroll_calibration())
         self.assertEqual(os.stat(self._home_path()).st_mtime_ns, before,
-                         "已经是 v6 却又写了文件")
+                         "已经是 v7 却又写了文件")
 
     def test_a_backup_file_is_left_behind(self):
         self._seed({"support_scroll_down": list(OLD_DOWN),
@@ -170,12 +217,10 @@ class TestMigrateScrollCalibration(_Sandbox, unittest.TestCase):
     def test_other_loop_keys_survive(self):
         self._seed({"support_scroll_down": list(OLD_DOWN),
                     "support_scroll_up": list(OLD_UP),
-                    "support_max_scrolls": 40,
                     "support_ocr": "off",
                     "_support_v3_note": "老注释"})
         entry.migrate_scroll_calibration()
         loop = _read_json(self._home_path())["loop"]
-        self.assertEqual(loop["support_max_scrolls"], 40)
         self.assertEqual(loop["support_ocr"], "off")
         self.assertEqual(loop["_support_v3_note"], "老注释")
 
@@ -189,10 +234,11 @@ class TestRepoKeymapCarriesSchema(_Sandbox, unittest.TestCase):
 
     def test_shipped_keymap_has_current_schema(self):
         loop = _read_json(os.path.join(ROOT, "gui", "keymap.json"))["loop"]
-        self.assertEqual(loop.get("support_scroll_schema"), 6)
+        self.assertEqual(loop.get("support_scroll_schema"), 7)
         self.assertEqual(loop.get("support_scroll_ms"), 3000)
         self.assertEqual(loop.get("support_scroll_down"), NEW_DOWN)
         self.assertEqual(loop.get("support_scroll_up"), NEW_UP)
+        self.assertEqual(loop.get("support_max_scrolls"), 80)
 
 
 if __name__ == "__main__":

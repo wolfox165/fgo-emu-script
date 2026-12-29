@@ -15,6 +15,9 @@
 ⚠️ 点职阶页签**不会**把列表滚回顶部（滚动位置按页签记忆）。存参照前先手动滚到顶，
 否则「第 1 行」指的是当前滚动位置的第一行，脚本下次从头扫就跟不上。
 
+2026-12-29 起只有**一套判定流程**（schema v3）：名字横幅 + 头像 + 从者名条 +
+礼装全部为 AND 门，缺任一模板/旧版本参照直接中止并打印原因。
+
 退出码：0=存好/验过 / 1=自检没命中（存的图和当时屏幕对不上）/ 2=用法或数据问题。
 """
 import argparse
@@ -66,6 +69,7 @@ def _selfcheck(quest_dir, img):
     """存完/验时都用同一判据：参照能不能在**这张图**上认回原来的行。"""
     bl = _bare_loop()
     if not BL.load_support_ref(quest_dir):       # 返回 bool，参照填进模块内存
+        _log("载入参照失败：%s" % BL.support_ref_error())
         return None
     ref = BL.get_support_ref()
     if ref is None:
@@ -95,15 +99,6 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true",
                     help="只校验不写盘（读现有 support_ref.json）")
     ap.add_argument("--serial", default=None)
-    ap.add_argument("--by", choices=("name", "servant"), default="name",
-                    help="选取依据：name=认好友名（旧行为，好友掉出列表就失效）；"
-                         "servant=认从者（只要列表里还有任意一位带该从者的好友就能跑，"
-                         "与登录顺序无关）")
-    ap.add_argument("--require-ce", action="store_true",
-                    dest="require_ce",
-                    help="礼装也算判定项（AND）：只有同一个人的同一套配置才放行。"
-                         "默认关闭（礼装分只记录、不拦）；--by servant 时建议打开，"
-                         "否则换个人也照样命中")
     args = ap.parse_args(argv)
 
     quest_dir = args.quest if os.path.isabs(args.quest) else os.path.join(
@@ -134,21 +129,17 @@ def main(argv=None):
             if not os.path.exists(os.path.join(quest_dir, BL.SUPPORT_REF_JSON)):
                 _log("没有 support_ref.json → 无从校验")
                 return 2
-            _log("校验：未命中（参照存在，但这张图上认不出来）")
+            _log("校验：未命中（参照不存在/不合规，或这张图上认不出来）")
             return 1
-        _mode = (BL.get_support_ref() or {}).get("mode") or "name"
-        _log("校验：%s（模式=%s）" % (_fmt_hit(got), _mode))
-        # 按从者选时命中的可以是任意一位好友的行，不强求行号相同
+        _log("校验：%s" % _fmt_hit(got))
         if got[0] is None:
             return 1
-        return 0 if (_mode == "servant" or got[0] == args.row) else 1
+        return 0 if got[0] == args.row else 1
 
     label = args.label or ("第%d行" % args.row)
     try:
         ok, msg = BL.save_support_ref(img, label=label, row=args.row,
-                                      quest_dir=quest_dir,
-                                      mode=(args.by or "name"),
-                                      require_ce=bool(args.require_ce))
+                                      quest_dir=quest_dir)
     except Exception as e:                       # noqa: BLE001
         _log("保存失败：%s" % e)
         return 2
@@ -160,18 +151,13 @@ def main(argv=None):
     if got is None or got[0] is None:
         _log("自检：存完之后在那张图上认不回来 → 存了也没用，请重存（行号选对了吗？）")
         return 1
-    _mode = (BL.get_support_ref() or {}).get("mode") or "name"
-    _log("自检：%s（模式=%s）" % (_fmt_hit(got), _mode))
-    if _mode == "name" and got[0] != args.row:
-        _log("★自检命中了别的行（第%d行 ≠ 存的行%d）：名字判据在这张图上有歧义，"
-             "换一行或改用 --by servant" % (got[0], args.row))
+    _log("自检：%s" % _fmt_hit(got))
+    if got[0] != args.row:
+        _log("★自检命中了别的行（第%d行 ≠ 存的行%d）：判据在这张图上有歧义，"
+             "请换一行再存" % (got[0], args.row))
         return 1
-    if (args.by or "name") == "servant":
-        _log("提示：参照认「这一行的从者名条（+礼装）」——任何一位好友挂着同一个"
-             "从者都能命中，与登录顺序/好友是否在线无关。")
-    else:
-        _log("提示：参照只认「这一行的名字横幅 + 头像」。好友换助战或掉出列表就要重存"
-             "（要抗过期请用 --by servant）。")
+    _log("提示：参照认「名字横幅 + 头像 + 从者名条 + 礼装」（全部 AND）——"
+         "好友换助战/换礼装或掉出列表就要重存。")
     return 0
 
 

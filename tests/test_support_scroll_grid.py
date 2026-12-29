@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""助战列表滚动 + 行网格补顶行（2026-11-15，用户 m01217 现场报障）。
+"""助战列表滚动 + 行网格补顶行（2026-11-15，用户 m01217 现场报障；v7 一次一行）。
 
 用户原话（2026-11-15）：
   「助战这里可能有个小问题，每次下拉的最佳距离最好是正好两个名字栏的宽度，
@@ -7,7 +7,9 @@
     两个名字栏的宽度，我看着上次的助战被划过去了没有选中」
 
 本文件钉三件事（全部来自 B 级真机实测，证据在 keymap 的 `_support_v5_note`）：
-  1. **下滑距离**：拖动量 = 2×ROW_GAP，时长走 keymap（默认 3000ms）。
+  1. **下滑距离**：v7（2026-12-29）起拖动量 ≈ 1×ROW_GAP（247px，外推值），
+     时长走 keymap（默认 3000ms）。一次一行：无论窗口露出 2 栏还是 3 栏，
+     相邻两帧至少重叠 1 整行，不会整行跳过。
      实测同一页面连滑 8 步、用"上一帧每行名字条在下一帧找对应"统计重叠行数：
      旧 330px/300ms 每步重叠 **0 行**（一次跨两行以上，中间行整段跳过）；
      500px/3000ms 前 6 步重叠 **1 行**（正好跨两行、每页留一行搭桥）。
@@ -19,7 +21,6 @@
      否则 `_is_support_screen` 等形状判据会被改（43 个 fixture 帧里 19 帧会变，
      `quest_panel_live.png` 甚至从 `[]` 变成 `[(157,297)]`）。
 """
-
 # --- 素材夹具门禁：公开仓库不带游戏画面素材（见 docs/ASSETS.md），缺了就整体跳过 ---
 try:
     from _assets_guard import require_assets as _require_assets
@@ -86,30 +87,25 @@ def make_loop(live=True, km=None):
 
 
 class TestScrollKeymap(unittest.TestCase):
-    """keymap 里的滚动参数（用户要的"正好两个名字栏的宽度"）。"""
+    """keymap 里的滚动参数（v7 起一次一行）。"""
 
     def setUp(self):
         self.km = BL.load_keymap()
         self.lp = self.km["loop"]
 
-    def test_drag_is_exactly_two_rows(self):
-        """拖动量必须让**实际位移**正好两行，而拖动像素 ≠ 2×ROW_GAP。
+    def test_drag_is_one_row(self):
+        """v7：每步只跨一行（拖动量 ≈ ROW_GAP，不再跨两行）。
 
-        为什么不再断言 `== 2*ROW_GAP(500)`（2026-11-18 改）：
-        500px 这个值当初是**按"拖动量 = 两个行距"推**出来的（D 级），
-        真机标定（B 级，3000ms 固定时长、每轮回顶再单步）显示位移恒有
-        +3~8px 的正偏差：拖 500 → 位移 503~508、拖 495 → 495~498。
-        于是 500px **每步多走 ~5px 且误差累积**（12 步 60px = 0.24 行），
-        把顶行真实 y0 从 245 一路推到 185，名字窗上半截落进页头 →
-        用户报障"第一栏上面被遮住、第一栏和第三栏都无法识别"。
-
-        所以判据改成"等于实测标定值 `SUP_SCROLL_LEAD_PX`"，而那个常量本身
-        不许漂回 2×ROW_GAP（否则本 bug 静默复发）。位移与拖动量的 1:1 关系
-        只在 `support_scroll_ms=3000` 下成立，见下一条用例。
+        v6 的 495px 在 3000ms 下实测位移恰为两行（+3~8px 正偏差已由 495/500
+        的差值吸收）；v7 改成一次一行，按同一条实测曲线（拖动≈位移，恒有
+        +3~5px 正偏差）外推取 247px（D 级），所以不等于 ROW_GAP(250) 也不等于
+        2×ROW_GAP(500)。一次一行后，哪怕可见窗口只有 2 栏，相邻两帧也重叠
+        至少 1 整行——这正是用户 2026-12-29「窗口不是正好三栏时会漏」的修法。
         """
-        self.assertEqual(BL.SUP_SCROLL_LEAD_PX, 495)
-        self.assertNotEqual(BL.SUP_SCROLL_LEAD_PX, 2 * BL.ROW_GAP,
-                            "495 是实测标定值，不能再退回「拖动量 = 两个行距」的推算")
+        self.assertEqual(BL.SUP_SCROLL_LEAD_PX, 247)
+        self.assertNotEqual(BL.SUP_SCROLL_LEAD_PX, 2 * BL.ROW_GAP)
+        self.assertAlmostEqual(BL.SUP_SCROLL_LEAD_PX, BL.ROW_GAP, delta=10,
+                               msg="一次一行的拖动量必须贴近一个 ROW_GAP")
         for key in ("support_scroll_down", "support_scroll_up"):
             pts = self.lp[key]
             self.assertEqual(len(pts), 4, "%s 必须是 [x1,y1,x2,y2]" % key)
@@ -126,8 +122,13 @@ class TestScrollKeymap(unittest.TestCase):
     def test_scroll_ms_is_configurable_and_long_enough(self):
         ms = int(self.lp["support_scroll_ms"])
         self.assertEqual(ms, 3000)
-        # 实测 2000/2400 都不连续（多数步重叠 0 行），只有 3000 稳定跨两行
+        # 实测 2000/2400 都不连续（多数步重叠 0 行），只有 3000 稳定；v7 沿用
         self.assertGreaterEqual(ms, 3000)
+
+    def test_max_scrolls_covers_the_same_list_with_one_row_steps(self):
+        """一次一行后单轮上限要翻倍（40→80），保持与 v6 两行/40 次同等覆盖。"""
+        self.assertEqual(BL.SUP_MAX_SCROLLS, 80)
+        self.assertEqual(self.lp.get("support_max_scrolls"), 80)
 
     def test_scan_top_is_220(self):
         """起扫点不许下移（下移到 100 会把地图面板判成助战列表）。"""
@@ -145,7 +146,7 @@ class TestDragSupportRail(unittest.TestCase):
         x1, y1, x2, y2, ms = bl.adb.swipes[0]
         self.assertEqual([x1, y1, x2, y2], list(bl.km["loop"]["support_scroll_down"]))
         self.assertEqual(ms, 3000)
-        self.assertTrue(any("下滑两行" in m for m in bl.logs), bl.logs)
+        self.assertTrue(any("下滑一行" in m for m in bl.logs), bl.logs)
 
     def test_up_swipes_with_keymap_points_and_ms(self):
         bl = make_loop()
@@ -153,7 +154,18 @@ class TestDragSupportRail(unittest.TestCase):
         x1, y1, x2, y2, ms = bl.adb.swipes[0]
         self.assertEqual([x1, y1, x2, y2], list(bl.km["loop"]["support_scroll_up"]))
         self.assertEqual(ms, 3000)
-        self.assertTrue(any("上滑两行" in m for m in bl.logs), bl.logs)
+        self.assertTrue(any("上滑一行" in m for m in bl.logs), bl.logs)
+
+    def test_default_points_are_one_row(self):
+        """keymap 缺滚动坐标时的兜底点也必须是一次一行（up 是 down 的逆操作）。"""
+        km = BL.load_keymap()
+        km["loop"].pop("support_scroll_down", None)
+        km["loop"].pop("support_scroll_up", None)
+        bl = make_loop(km=km)
+        bl._drag_support_rail(down=True)
+        bl._drag_support_rail(down=False)
+        self.assertEqual(bl.adb.swipes[0][:4], (1100, 780, 1100, 533))
+        self.assertEqual(bl.adb.swipes[1][:4], (1100, 533, 1100, 780))
 
     def test_scroll_ms_override_is_honoured(self):
         km = BL.load_keymap()
@@ -479,18 +491,6 @@ class TestCeScoreVisibleShared(unittest.TestCase):
         sc, used = BL._ce_score_visible(self.img, y0, box, want)
         self.assertFalse(used)
         self.assertIsNone(sc)
-
-    def test_servant_mode_uses_the_same_visible_scoring(self):
-        """按从者选（`_scan_by_servant`）也必须走 `_ce_score_visible`。"""
-        with io.open(os.path.join(ROOT, "gui", "battle_loop.py"),
-                     encoding="utf-8") as fh:
-            src = fh.read()
-        body = src[src.index("def _scan_by_servant"):]
-        body = body[:body.index("\n    def ", 10)]
-        self.assertIn("_ce_score_visible", body,
-                      "按从者选助战没有用共用的可见部分比对 → 底部行会被误拒")
-        self.assertNotIn("_ce_score(img", body,
-                         "按从者选助战还在直接调 _ce_score（旧口径）")
 
     def test_scan_page_uses_the_same_visible_scoring(self):
         """按名字选（`_scan_support_page`）同样走共用实现。"""
